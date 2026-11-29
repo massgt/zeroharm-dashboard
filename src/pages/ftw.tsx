@@ -71,7 +71,7 @@ export default function FTW() {
   }
 
   if (!isAuthenticated) return <div className="rounded-lg border p-6">Silakan login menggunakan NIK untuk mengisi FTW.</div>;
-  if (role !== "te" && role !== "admin" && role !== "supervisor") return <div className="rounded-lg border p-6">Akun Anda tidak memiliki akses untuk mengisi FTW.</div>;
+  if (role !== "te" && role !== "admin") return <div className="rounded-lg border p-6">Akun Anda tidak memiliki akses untuk mengisi FTW.</div>;
 
   return <div className="mx-auto max-w-3xl space-y-5">
     <div><h1 className="text-2xl font-bold">Fit to Work (FTW)</h1><p className="mt-1 text-sm text-muted-foreground">Lengkapi pemeriksaan kondisi kesiapan kerja sebelum memulai pekerjaan.</p></div>
