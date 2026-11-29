@@ -23,13 +23,18 @@ export default function FTW() {
   const [error, setError] = useState("");
 
   useEffect(() => {
+    if (!isAuthenticated || (role !== "te" && role !== "admin")) {
+      setLoading(false);
+      return;
+    }
     let active = true;
+    setLoading(true);
     customFetch<Questionnaire>("/api/ftw/questionnaire", { responseType: "json", credentials: "include" })
       .then(data => { if (active) setForm(data); })
       .catch(err => { if (active) setError(err instanceof Error ? err.message : "Gagal memuat formulir FTW."); })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
-  }, []);
+  }, [isAuthenticated, role]);
 
   const requiredCount = form?.questions.filter(q => q.isRequired).length ?? 0;
   const answeredCount = useMemo(() => form?.questions.filter(q => q.isRequired).filter(q => {
