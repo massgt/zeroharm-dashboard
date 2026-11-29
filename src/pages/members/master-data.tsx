@@ -354,9 +354,9 @@ export default function MasterDataEmployees({
 		]);
 
 		guide.mergeCells("A1:B1");
-		guide.mergeCells("A9:B9");
+		guide.mergeCells("A11:B11");
 
-		[1, 9].forEach((rowNumber) => {
+		[1, 11].forEach((rowNumber) => {
 			const row = guide.getRow(rowNumber);
 			row.height = 28;
 
