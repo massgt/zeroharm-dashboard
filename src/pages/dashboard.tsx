@@ -1359,7 +1359,10 @@ export default function Dashboard() {
 											Tidak ada data anggota onsite
 										</div>
 									) : (
-										<div className="h-[220px]">
+										<div
+											className="w-full"
+											style={{ height: Math.max(220, barChartData.length * 36) }}
+										>
 											<ResponsiveContainer width="100%" height="100%">
 												<BarChart
 													data={barChartData}
