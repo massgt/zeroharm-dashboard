@@ -13,6 +13,7 @@ import {
 	Megaphone,
 	Menu,
 	BookOpen,
+	ClipboardCheck,
 	LogIn,
 	LogOut,
 } from "lucide-react";
@@ -51,6 +52,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
 		{ href: "/", icon: Activity, label: "Dashboard", section: "MONITORING" },
 		{ href: "/summary", icon: FileBarChart, label: "Summary SAP" },
 		{ href: "/safety-talk", icon: Activity, label: "Safety Talk", section: "SAFETY PROGRAM" },
+		{ href: "/operational-reports", icon: ClipboardCheck, label: "P5M & Fit To Work" },
 		{ href: "/sosialisasi", icon: BookOpen, label: "Sosialisasi IBPR & GR" },
 		{ href: "/safety-campaign", icon: Megaphone, label: "Safety Campaign" },
 		...(isAdmin ? [
