@@ -42,6 +42,7 @@ export default function OperationalReports() {
   const [p5mAnswers, setP5mAnswers] = useState<Record<string, { compliant: boolean; actual: string; notes: string }>>({});
   const [eventDate, setEventDate] = useState(today);
   const [ftwShift, setFtwShift] = useState("DAY");
+  const [ftwCategory, setFtwCategory] = useState("GENERAL");
   const [answers, setAnswers] = useState<Record<string, { boolean?: boolean; text?: string; number?: string; options?: string[] }>>({});
   const [newUsername, setNewUsername] = useState("");
   const [newPassword, setNewPassword] = useState("");
@@ -72,8 +73,8 @@ export default function OperationalReports() {
     retry: false,
   });
   const questionnaireQuery = useQuery({
-    queryKey: ["ftw-questionnaire", account?.id],
-    queryFn: () => api<Questionnaire>("/ftw/questionnaire"),
+    queryKey: ["ftw-questionnaire", account?.id, ftwCategory],
+    queryFn: () => api<Questionnaire>(`/ftw/questionnaire?category=${ftwCategory}`),
     enabled: !!account,
     retry: false,
   });
@@ -134,7 +135,14 @@ export default function OperationalReports() {
     try {
       await api("/ftw/submissions", { method: "POST", body: JSON.stringify({
         eventDate, shift: ftwShift,
-        answers: (questionnaire?.questions ?? []).map((question) => {
+        answers: (questionnaire?.questions ?? []).filter((question) => {
+          const answer = answers[question.id];
+          if (!answer) return false;
+          if (question.answerType === "BOOLEAN") return typeof answer.boolean === "boolean";
+          if (question.answerType === "TEXT") return !!answer.text?.trim();
+          if (question.answerType === "NUMBER") return answer.number !== undefined && answer.number !== "";
+          return (answer.options ?? []).length > 0;
+        }).map((question) => {
           const answer = answers[question.id] ?? {};
           return { questionId: question.id, answerBoolean: answer.boolean, answerText: answer.text, answerNumber: answer.number === undefined ? undefined : Number(answer.number), selectedOptionIds: answer.options ?? [] };
         }),
@@ -209,7 +217,7 @@ export default function OperationalReports() {
     </div>}
     {tab === "ftw" && <Card><CardHeader><CardTitle>Form Fit To Work</CardTitle><p className="text-sm text-muted-foreground">Kuesioner aktif sesuai kategori personel yang terhubung ke akun.</p></CardHeader><CardContent>
       {questionnaireQuery.isLoading ? <p className="text-sm text-muted-foreground">Memuat kuesioner...</p> : questionnaireQuery.error ? <p className="text-sm text-destructive">{(questionnaireQuery.error as Error).message}</p> : questionnaire ? <form onSubmit={submitFtw} className="space-y-4">
-        <div className="grid gap-3 sm:grid-cols-3"><div><label className="text-sm font-medium">Tanggal</label><Input className="mt-1" type="date" value={eventDate} onChange={(e) => setEventDate(e.target.value)} required /></div><div><label className="text-sm font-medium">Shift</label><select className="mt-1 h-10 w-full rounded-md border bg-background px-3" value={ftwShift} onChange={(e) => setFtwShift(e.target.value)}><option value="DAY">Day Shift</option><option value="NIGHT">Night Shift</option></select></div><div><label className="text-sm font-medium">Kategori</label><Input className="mt-1" value={questionnaire.category} readOnly /></div></div>
+        <div className="grid gap-3 sm:grid-cols-4"><div><label className="text-sm font-medium">Tanggal</label><Input className="mt-1" type="date" value={eventDate} onChange={(e) => setEventDate(e.target.value)} required /></div><div><label className="text-sm font-medium">Shift</label><select className="mt-1 h-10 w-full rounded-md border bg-background px-3" value={ftwShift} onChange={(e) => setFtwShift(e.target.value)}><option value="DAY">Day Shift</option><option value="NIGHT">Night Shift</option></select></div><div><label className="text-sm font-medium">Kategori</label><select className="mt-1 h-10 w-full rounded-md border bg-background px-3" value={ftwCategory} onChange={(e) => { setFtwCategory(e.target.value); setAnswers({}); }}><option value="GENERAL">GENERAL</option><option value="DRIVER">DRIVER</option><option value="NON_DRIVER">NON_DRIVER</option></select></div></div>
         {questionnaire.questions.map((q, index) => <div key={q.id} className="rounded-lg border p-4"><p className="text-sm font-semibold">{index + 1}. {q.questionText}{q.isRequired && <span className="text-destructive"> *</span>}</p>{q.helpText && <p className="mt-1 text-xs text-muted-foreground">{q.helpText}</p>}
           {q.answerType === "BOOLEAN" ? <div className="mt-3 flex gap-4"><label className="flex items-center gap-2 text-sm"><input type="radio" name={q.id} checked={answers[q.id]?.boolean === true} onChange={() => setAnswers((p) => ({ ...p, [q.id]: { ...p[q.id], boolean: true } }))} required={q.isRequired} />Ya</label><label className="flex items-center gap-2 text-sm"><input type="radio" name={q.id} checked={answers[q.id]?.boolean === false} onChange={() => setAnswers((p) => ({ ...p, [q.id]: { ...p[q.id], boolean: false } }))} />Tidak</label></div> : null}
           {q.answerType === "TEXT" && <Textarea className="mt-3" value={answers[q.id]?.text ?? ""} onChange={(e) => setAnswers((p) => ({ ...p, [q.id]: { ...p[q.id], text: e.target.value } }))} required={q.isRequired} />}
@@ -217,7 +225,7 @@ export default function OperationalReports() {
           {(q.answerType === "SINGLE_CHOICE" || q.answerType === "MULTIPLE_CHOICE") && <div className="mt-3 space-y-2">{q.options.map((option) => <label key={option.id} className="flex items-center gap-2 text-sm"><input type={q.answerType === "SINGLE_CHOICE" ? "radio" : "checkbox"} name={q.id} checked={q.answerType === "SINGLE_CHOICE" ? answers[q.id]?.options?.[0] === option.id : answers[q.id]?.options?.includes(option.id) ?? false} onChange={(e) => setAnswers((p) => ({ ...p, [q.id]: { ...p[q.id], options: q.answerType === "SINGLE_CHOICE" ? [option.id] : e.target.checked ? [...(p[q.id]?.options ?? []), option.id] : (p[q.id]?.options ?? []).filter((id) => id !== option.id) } }))} required={q.isRequired && q.answerType === "SINGLE_CHOICE"} />{option.optionLabel}</label>)}</div>}
         </div>)}
         <Button type="submit" className="w-full">Kirim FTW</Button>
-      </form> : <p className="text-sm text-muted-foreground">Kuesioner aktif belum tersedia.</p>}
+      </form> : <p className="text-sm text-destructive">Akun belum terhubung dengan NIK personel. Hubungi admin untuk memperbarui akun sebelum mengirim FTW.</p> : <p className="text-sm text-muted-foreground">Kuesioner aktif belum tersedia atau kategori belum memiliki kuesioner aktif.</p>}
     </CardContent></Card>}
   </div>;
 }
