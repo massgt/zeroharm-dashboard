@@ -10,7 +10,7 @@ type NdjsonStreamOptions = {
 	errorMessage: string;
 };
 
-export async function readNdjsonStream<T extends Record<string, unknown> = Record<string, unknown>>(
+export async function readNdjsonStream<T extends Record<string, any> = Record<string, any>>(
 	response: Response,
 	options: NdjsonStreamOptions,
 ): Promise<T> {
