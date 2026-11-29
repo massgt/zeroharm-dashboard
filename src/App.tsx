@@ -24,6 +24,9 @@ function AdminRoute({ component: Component }: { component: ComponentType }) {
 }
 
 function Router() {
+  const { mustChangePassword, loading } = useAuth();
+  const [location] = require("wouter").useLocation();
+  if (!loading && mustChangePassword && location !== "/login") return <Redirect to="/login" />;
   return (
     <Switch>
       <Route path="/" component={Dashboard} />
