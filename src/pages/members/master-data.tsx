@@ -886,6 +886,7 @@ export default function MasterDataEmployees({
 												<th className="p-3 text-left">Departemen</th>
 												<th className="p-3 text-left">Jabatan</th>
 												<th className="p-3 text-left">Role</th>
+												<th className="p-3 text-left">FTW Category</th>
 												<th className="p-3 text-left">Status</th>
 												<th className="p-3 text-left">Aksi</th>
 											</tr>
@@ -903,6 +904,7 @@ export default function MasterDataEmployees({
 														<Badge variant="secondary">{row.role}</Badge>
 													</td>
 
+													<td className="p-3"><Badge variant="outline">{row.ftwCategory}</Badge></td>
 													<td className="p-3">
 														<Badge variant="outline">{row.status}</Badge>
 													</td>
