@@ -48,6 +48,8 @@ import {
 import { useToast } from "@/hooks/use-toast";
 import { useQueryClient } from "@tanstack/react-query";
 import { format } from "date-fns";
+import { readNdjsonStream, getResponseErrorMessage } from "@/lib/ndjson-stream";
+import { putChunkWithRetry } from "@/lib/upload-chunk";
 type UploadStageStatus = "pending" | "processing" | "completed" | "failed";
 
 type UploadStage = {
@@ -93,6 +95,7 @@ export default function UploadData() {
 	const { toast } = useToast();
 	const queryClient = useQueryClient();
 	const fileInputRef = useRef<HTMLInputElement>(null);
+	const uploadLockRef = useRef(false);
 
 	const [isDragging, setIsDragging] = useState(false);
 	const [selectedFile, setSelectedFile] = useState<File | null>(null);
@@ -185,7 +188,8 @@ export default function UploadData() {
 	};
 
 	const handleUpload = async () => {
-		if (!selectedFile) return;
+		if (!selectedFile || uploadLockRef.current) return;
+		uploadLockRef.current = true;
 
 		const CHUNK_SIZE = 20 * 1024 * 1024; // 20 MB
 		const totalChunks = Math.ceil(selectedFile.size / CHUNK_SIZE);
@@ -235,18 +239,15 @@ export default function UploadData() {
 				const urlResult = await urlResponse.json();
 
 				// 2. Upload chunk langsung ke Supabase Storage
-				const uploadResponse = await fetch(urlResult.signedUrl, {
-					method: "PUT",
-					headers: {
-						"Content-Type":
-							"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-					},
-					body: chunk,
-				});
+				const uploadResponse = await putChunkWithRetry(
+					urlResult.signedUrl,
+					chunk,
+					"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+				);
 
 				if (!uploadResponse.ok) {
 					throw new Error(
-						`Gagal mengupload chunk ${index + 1} dari ${totalChunks}`,
+						`Gagal mengupload chunk ${index + 1} dari ${totalChunks} (HTTP ${uploadResponse.status})`,
 					);
 				}
 
@@ -282,66 +283,32 @@ export default function UploadData() {
 			);
 
 			if (!processResponse.ok) {
-				const errorText = await processResponse.text();
-				throw new Error(errorText || "Gagal memproses file Excel");
+				throw new Error(await getResponseErrorMessage(processResponse, "Gagal memproses file Excel"));
 			}
 
 			if (!processResponse.body) {
 				throw new Error("Browser tidak mendukung streaming response.");
 			}
 
-			const reader = processResponse.body.getReader();
-			const decoder = new TextDecoder();
-
-			let buffer = "";
-			let result: any = null;
-
-			const handleProgressMessage = (data: any) => {
-				if (data.event === "error") {
-					throw new Error(data.error || "Upload Excel gagal.");
-				}
-
-				if (data.event === "complete") {
-					result = data;
-					return;
-				}
-
-				if (typeof data.progress === "number") {
-					setUploadProgress(data.progress);
-					setUploadMessage(data.message || "Memproses data...");
-
-					setUploadStages((previous) =>
-						previous.map((stage) =>
-							stage.id === data.stageId
-								? { ...stage, status: data.stageStatus }
-								: stage,
-						),
-					);
-				}
-			};
-
-			while (true) {
-				const { done, value } = await reader.read();
-
-				if (done) break;
-
-				buffer += decoder.decode(value, { stream: true });
-
-				const lines = buffer.split("\n");
-				buffer = lines.pop() ?? "";
-
-				for (const line of lines) {
-					if (!line.trim()) continue;
-
-					handleProgressMessage(JSON.parse(line));
-				}
-			}
-
-			buffer += decoder.decode();
-
-			if (buffer.trim()) {
-				handleProgressMessage(JSON.parse(buffer));
-			}
+			const result = await readNdjsonStream(processResponse, {
+				onProgress: (data) => {
+					if (typeof data.progress === "number") {
+						setUploadProgress(Math.min(100, Math.max(0, data.progress)));
+						setUploadMessage(data.message ?? "Memproses data...");
+						if (typeof data.stageId === "string") {
+							setUploadStages((previous) =>
+								previous.map((stage) =>
+									stage.id === data.stageId &&
+									["pending", "processing", "completed", "failed"].includes(data.stageStatus ?? "")
+										? { ...stage, status: data.stageStatus as UploadStageStatus }
+										: stage,
+								),
+							);
+						}
+					}
+				},
+				errorMessage: "Upload Excel gagal.",
+			});
 
 			if (!result) {
 				throw new Error(
@@ -402,11 +369,13 @@ export default function UploadData() {
 				variant: "destructive",
 			});
 		} finally {
+			uploadLockRef.current = false;
 			setIsUploading(false);
 		}
 	};
 
 	const handleGoogleImport = async () => {
+		if (uploadLockRef.current) return;
 		if (!googleSheetUrl.trim()) {
 			toast({
 				title: "URL belum diisi",
@@ -416,6 +385,7 @@ export default function UploadData() {
 			return;
 		}
 
+		uploadLockRef.current = true;
 		setIsImportingGoogle(true);
 
 		setUploadProgress(0);
@@ -444,85 +414,32 @@ export default function UploadData() {
 			});
 
 			if (!response.ok) {
-				const errorText = await response.text();
-				throw new Error(errorText || "Import Google Sheet gagal");
+				throw new Error(await getResponseErrorMessage(response, "Import Google Sheet gagal"));
 			}
 
 			if (!response.body) {
 				throw new Error("Browser tidak mendukung streaming response.");
 			}
 
-			const reader = response.body.getReader();
-			const decoder = new TextDecoder();
-
-			let buffer = "";
-			let result: any = null;
-
-			while (true) {
-				const { done, value } = await reader.read();
-
-				if (done) break;
-
-				buffer += decoder.decode(value, { stream: true });
-
-				const lines = buffer.split("\n");
-				buffer = lines.pop() ?? "";
-
-				for (const line of lines) {
-					if (!line.trim()) continue;
-
-					const data = JSON.parse(line);
-
-					if (data.event === "error") {
-						throw new Error(data.error || "Import Google Sheet gagal");
-					}
-
-					if (data.event === "complete") {
-						result = data;
-						continue;
-					}
-
+			const result = await readNdjsonStream(response, {
+				onProgress: (data) => {
 					if (typeof data.progress === "number") {
-						setUploadProgress(data.progress);
-						setUploadMessage(data.message || "Memproses data...");
-
-						setUploadStages((previous) =>
-							previous.map((stage) =>
-								stage.id === data.stageId
-									? { ...stage, status: data.stageStatus }
-									: stage,
-							),
-						);
+						setUploadProgress(Math.min(100, Math.max(0, data.progress)));
+						setUploadMessage(data.message ?? "Memproses data...");
+						if (typeof data.stageId === "string") {
+							setUploadStages((previous) =>
+								previous.map((stage) =>
+									stage.id === data.stageId &&
+									["pending", "processing", "completed", "failed"].includes(data.stageStatus ?? "")
+										? { ...stage, status: data.stageStatus as UploadStageStatus }
+										: stage,
+								),
+							);
+						}
 					}
-				}
-			}
-
-			buffer += decoder.decode();
-
-			if (buffer.trim()) {
-				const data = JSON.parse(buffer);
-
-				if (data.event === "error") {
-					throw new Error(data.error || "Import Google Sheet gagal");
-				}
-
-				if (data.event === "complete") {
-					result = data;
-				}
-
-				if (typeof data.progress === "number") {
-					setUploadProgress(data.progress);
-					setUploadMessage(data.message || "Memproses data...");
-
-					setUploadStages((previous) =>
-						previous.map((stage) =>
-							stage.id === data.stageId
-								? { ...stage, status: data.stageStatus }
-								: stage,
-						),
-					);
-				}
-			}
+				},
+				errorMessage: "Import Google Sheet gagal.",
+			});
 
 			if (!result) {
 				throw new Error(
@@ -578,6 +495,7 @@ export default function UploadData() {
 				variant: "destructive",
 			});
 		} finally {
+			uploadLockRef.current = false;
 			setIsImportingGoogle(false);
 		}
 	};
