@@ -253,10 +253,7 @@ export default function Members() {
 				member.isSapParticipant && !member.isPjo && !member.isHse;
 
 			// Hanya peserta SAP yang masuk dalam PIC SAP
-			const isPicSap =
-				member.isSapParticipant && (member.isPjo || member.isHse || isPengawas);
-
-			if (!isPicSap) return false;
+			
 
 			const matchesSearch =
 				!query ||
@@ -440,12 +437,12 @@ export default function Members() {
 				<div>
 					<h1 className="text-2xl font-bold tracking-tight">Kelola Anggota</h1>
 					<p className="text-sm text-muted-foreground">
-						Pengelolaan data karyawan dan tim pelaporan SAP.
+						Pengelolaan data karyawan, role akses, dan target pelaporan SAP.
 					</p>
 				</div>
 
 				<TabsList className="grid w-full grid-cols-2 sm:w-fit">
-					<TabsTrigger value="pic-sap">Manajemen Tim (PIC SAP)</TabsTrigger>
+					<TabsTrigger value="pic-sap">Manajemen Tim & Hak Akses</TabsTrigger>
 					<TabsTrigger value="master-data">Master Data Karyawan</TabsTrigger>
 				</TabsList>
 			</div>
