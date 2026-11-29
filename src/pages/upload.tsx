@@ -94,6 +94,7 @@ export default function UploadData() {
 	const { toast } = useToast();
 	const queryClient = useQueryClient();
 	const fileInputRef = useRef<HTMLInputElement>(null);
+	const uploadLockRef = useRef(false);
 
 	const [isDragging, setIsDragging] = useState(false);
 	const [selectedFile, setSelectedFile] = useState<File | null>(null);
@@ -186,7 +187,8 @@ export default function UploadData() {
 	};
 
 	const handleUpload = async () => {
-		if (!selectedFile) return;
+		if (!selectedFile || uploadLockRef.current) return;
+		uploadLockRef.current = true;
 
 		const CHUNK_SIZE = 20 * 1024 * 1024; // 20 MB
 		const totalChunks = Math.ceil(selectedFile.size / CHUNK_SIZE);
@@ -369,11 +371,13 @@ export default function UploadData() {
 				variant: "destructive",
 			});
 		} finally {
+			uploadLockRef.current = false;
 			setIsUploading(false);
 		}
 	};
 
 	const handleGoogleImport = async () => {
+		if (uploadLockRef.current) return;
 		if (!googleSheetUrl.trim()) {
 			toast({
 				title: "URL belum diisi",
@@ -383,6 +387,7 @@ export default function UploadData() {
 			return;
 		}
 
+		uploadLockRef.current = true;
 		setIsImportingGoogle(true);
 
 		setUploadProgress(0);
@@ -492,6 +497,7 @@ export default function UploadData() {
 				variant: "destructive",
 			});
 		} finally {
+			uploadLockRef.current = false;
 			setIsImportingGoogle(false);
 		}
 	};
