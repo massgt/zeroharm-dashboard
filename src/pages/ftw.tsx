@@ -50,7 +50,15 @@ export default function FTW() {
     if (!form) return;
     setError(""); setSubmitting(true);
     try {
-      const payload = form.questions.filter(q => q.isRequired || Boolean(answers[q.id])).map(q => ({ questionId: q.id, ...(answers[q.id] ?? {}) }));
+      const payload = form.questions.filter(q => {
+        const answer = answers[q.id];
+        if (q.isRequired) return true;
+        if (!answer) return false;
+        if (q.answerType === "BOOLEAN") return typeof answer.answerBoolean === "boolean";
+        if (q.answerType === "TEXT") return Boolean(answer.answerText?.trim());
+        if (q.answerType === "NUMBER") return typeof answer.answerNumber === "number" && Number.isFinite(answer.answerNumber);
+        return Boolean(answer.selectedOptionIds?.length);
+      }).map(q => ({ questionId: q.id, ...(answers[q.id] ?? {}) }));
       await customFetch("/api/ftw/submissions", {
         method: "POST", body: JSON.stringify({ eventDate, shift, answers: payload }),
         responseType: "json", credentials: "include",
@@ -78,7 +86,7 @@ export default function FTW() {
         <p className="text-xs text-muted-foreground">Kategori: {form.category} · Terjawab: {answeredCount}/{requiredCount} pertanyaan wajib</p>
       </div>
       <form onSubmit={submit} className="space-y-4">
-        {form.questions.sort((a,b) => a.sequenceNo-b.sequenceNo).map((q,index) => <section key={q.id} className="rounded-lg border bg-card p-4 space-y-3">
+        {[...form.questions].sort((a,b) => a.sequenceNo-b.sequenceNo).map((q,index) => <section key={q.id} className="rounded-lg border bg-card p-4 space-y-3">
           <div><p className="font-medium">{index+1}. {q.questionText} {q.isRequired && <span className="text-destructive">*</span>}</p>{q.helpText && <p className="mt-1 text-xs text-muted-foreground">{q.helpText}</p>}</div>
           {q.answerType === "BOOLEAN" && <div className="flex gap-4"><label className="flex items-center gap-2 text-sm"><input type="radio" name={q.id} checked={answers[q.id]?.answerBoolean === true} onChange={() => setAnswer(q,{answerBoolean:true})}/> Ya</label><label className="flex items-center gap-2 text-sm"><input type="radio" name={q.id} checked={answers[q.id]?.answerBoolean === false} onChange={() => setAnswer(q,{answerBoolean:false})}/> Tidak</label></div>}
           {q.answerType === "TEXT" && <Input value={answers[q.id]?.answerText ?? ""} onChange={e => setAnswer(q,{answerText:e.target.value})} required={q.isRequired}/>}
