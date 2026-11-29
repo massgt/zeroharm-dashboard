@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { Link } from "wouter";
 import { useAuth } from "@/auth/auth-context";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
