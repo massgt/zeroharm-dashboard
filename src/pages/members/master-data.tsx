@@ -9,7 +9,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { useQueryClient } from "@tanstack/react-query";
 import { useSetMemberActive } from "@/api-client";
-import ExcelJS from "exceljs";
+import type * as ExcelJSTypes from "exceljs";
 import { useDeleteMemberPermanent } from "@/api-client";
 
 import {
@@ -190,6 +190,7 @@ export default function MasterDataEmployees({
 	const [deleteConfirmNik, setDeleteConfirmNik] = useState("");
 
 	const handleDownloadTemplate = async () => {
+		const ExcelJS = await import("exceljs");
 		const workbook = new ExcelJS.Workbook();
 
 		workbook.creator = "PT Minergo Visi Maxima";
@@ -401,6 +402,7 @@ export default function MasterDataEmployees({
 		setImportPreview(null);
 
 		try {
+			const ExcelJS = await import("exceljs");
 			const extension = file.name
 				.substring(file.name.lastIndexOf("."))
 				.toLowerCase();
@@ -426,7 +428,7 @@ export default function MasterDataEmployees({
 				throw new Error("Data Excel kosong atau sheet tidak ditemukan.");
 			}
 
-			const normalize = (value: ExcelJS.CellValue): string => {
+			const normalize = (value: ExcelJSTypes.CellValue): string => {
 				if (value === null || value === undefined) return "";
 				if (typeof value === "object" && "text" in value) {
 					return String(value.text).trim();
