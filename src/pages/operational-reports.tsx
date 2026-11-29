@@ -13,6 +13,7 @@ type P5MItem = { id: string; sequenceNo: number; activityTitle: string; activity
 type Schedule = { id: string; scheduleDate: string; title: string; notes: string | null; status: string; items?: P5MItem[]; submissions?: Array<{ id: string; shift: string; submittedAt: string }> };
 type Question = { id: string; questionText: string; answerType: "BOOLEAN" | "SINGLE_CHOICE" | "MULTIPLE_CHOICE" | "TEXT" | "NUMBER"; isRequired: boolean; helpText: string | null; options: Array<{ id: string; optionLabel: string }> };
 type Questionnaire = { id: string; title: string; category: string; questions: Question[] };
+type FtwSubmission = { id: string; nik: string; eventDate: string; shift: string; category: string; submittedAt: string };
 
 const api = async <T,>(path: string, init: RequestInit = {}): Promise<T> => {
   const response = await fetch(`${import.meta.env.VITE_API_URL || ""}/api${path}`, {
@@ -64,6 +65,13 @@ export default function OperationalReports() {
   const questionnaireQuery = useQuery({
     queryKey: ["ftw-questionnaire", account?.id, ftwCategory],
     queryFn: () => api<Questionnaire>(`/ftw/questionnaire?category=${ftwCategory}`),
+    enabled: !!account,
+    retry: false,
+  });
+
+  const ftwHistoryQuery = useQuery({
+    queryKey: ["ftw-history", account?.id],
+    queryFn: () => api<FtwSubmission[]>("/ftw/history"),
     enabled: !!account,
     retry: false,
   });
@@ -175,7 +183,10 @@ export default function OperationalReports() {
           {(q.answerType === "SINGLE_CHOICE" || q.answerType === "MULTIPLE_CHOICE") && <div className="mt-3 space-y-2">{q.options.map((option) => <label key={option.id} className="flex items-center gap-2 text-sm"><input type={q.answerType === "SINGLE_CHOICE" ? "radio" : "checkbox"} name={q.id} checked={q.answerType === "SINGLE_CHOICE" ? answers[q.id]?.options?.[0] === option.id : answers[q.id]?.options?.includes(option.id) ?? false} onChange={(e) => setAnswers((p) => ({ ...p, [q.id]: { ...p[q.id], options: q.answerType === "SINGLE_CHOICE" ? [option.id] : e.target.checked ? [...(p[q.id]?.options ?? []), option.id] : (p[q.id]?.options ?? []).filter((id) => id !== option.id) } }))} required={q.isRequired && q.answerType === "SINGLE_CHOICE"} />{option.optionLabel}</label>)}</div>}
         </div>)}
         <Button type="submit" className="w-full">Kirim FTW</Button>
-      </form> : <p className="text-sm text-destructive">Akun belum terhubung dengan NIK personel. Hubungi admin untuk memperbarui akun sebelum mengirim FTW.</p>) : <p className="text-sm text-muted-foreground">Kuesioner aktif belum tersedia atau kategori belum memiliki kuesioner aktif.</p>}
-    </CardContent></Card>}
+      </form> : <p className="text-sm text-muted-foreground">{account.role === "pjo" ? "Akses PJO bersifat read-only; pengiriman FTW tidak diizinkan." : "Akun belum terhubung dengan NIK personel."}</p>) : <p className="text-sm text-muted-foreground">Kuesioner aktif belum tersedia atau kategori belum memiliki kuesioner aktif.</p>}
+    </CardContent></Card>
+      <Card className="mt-5"><CardHeader><CardTitle>Riwayat Laporan Fit To Work</CardTitle><p className="text-sm text-muted-foreground">{account.role === "te" ? "Riwayat FTW milik sendiri." : "Daftar seluruh laporan FTW yang telah dikirim."}</p></CardHeader><CardContent>
+        {ftwHistoryQuery.isLoading ? <p className="text-sm text-muted-foreground">Memuat riwayat...</p> : ftwHistoryQuery.error ? <p className="text-sm text-destructive">{(ftwHistoryQuery.error as Error).message}</p> : (ftwHistoryQuery.data ?? []).length === 0 ? <p className="text-sm text-muted-foreground">Belum ada laporan FTW.</p> : <div className="overflow-x-auto"><table className="w-full text-left text-sm"><thead><tr className="border-b text-muted-foreground"><th className="p-2">Tanggal</th><th className="p-2">Shift</th><th className="p-2">NIK</th><th className="p-2">Kategori</th><th className="p-2">Waktu Submit</th></tr></thead><tbody>{(ftwHistoryQuery.data ?? []).map((item) => <tr key={item.id} className="border-b last:border-0"><td className="p-2">{item.eventDate}</td><td className="p-2">{item.shift === "DAY" ? "Day" : "Night"}</td><td className="p-2">{item.nik}</td><td className="p-2">{item.category}</td><td className="p-2">{new Date(item.submittedAt).toLocaleString("id-ID")}</td></tr>)}</tbody></table></div>}
+      </CardContent></Card>}
   </div>;
 }
