@@ -1,0 +1,91 @@
+import { useEffect, useMemo, useState } from "react";
+import { customFetch } from "@/api-client/custom-fetch";
+import { useAuth } from "@/auth/auth-context";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { useToast } from "@/hooks/use-toast";
+
+type Option = { id: string; optionLabel: string; optionValue: string };
+type Question = { id: string; sequenceNo: number; questionText: string; answerType: "BOOLEAN" | "SINGLE_CHOICE" | "MULTIPLE_CHOICE" | "TEXT" | "NUMBER"; isRequired: boolean; helpText?: string | null; options: Option[] };
+type Questionnaire = { id: string; title: string; description?: string | null; category: string; questions: Question[] };
+type Answer = { answerBoolean?: boolean; answerText?: string; answerNumber?: number; selectedOptionIds?: string[] };
+
+export default function FTW() {
+  const { role, isAuthenticated } = useAuth();
+  const { toast } = useToast();
+  const [form, setForm] = useState<Questionnaire | null>(null);
+  const [answers, setAnswers] = useState<Record<string, Answer>>({});
+  const [eventDate, setEventDate] = useState(new Date().toLocaleDateString("en-CA"));
+  const [shift, setShift] = useState<"DAY" | "NIGHT">("DAY");
+  const [loading, setLoading] = useState(true);
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    let active = true;
+    customFetch<Questionnaire>("/api/ftw/questionnaire", { responseType: "json", credentials: "include" })
+      .then(data => { if (active) setForm(data); })
+      .catch(err => { if (active) setError(err instanceof Error ? err.message : "Gagal memuat formulir FTW."); })
+      .finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
+  }, []);
+
+  const answeredCount = useMemo(() => form?.questions.filter(q => {
+    const a = answers[q.id];
+    if (!a) return false;
+    if (q.answerType === "BOOLEAN") return typeof a.answerBoolean === "boolean";
+    if (q.answerType === "TEXT") return Boolean(a.answerText?.trim());
+    if (q.answerType === "NUMBER") return typeof a.answerNumber === "number";
+    return Boolean(a.selectedOptionIds?.length);
+  }).length ?? 0, [form, answers]);
+
+  function setAnswer(question: Question, answer: Answer) {
+    setAnswers(current => ({ ...current, [question.id]: answer }));
+  }
+
+  async function submit(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!form) return;
+    setError(""); setSubmitting(true);
+    try {
+      const payload = form.questions.map(q => ({ questionId: q.id, ...(answers[q.id] ?? {}) }));
+      await customFetch("/api/ftw/submissions", {
+        method: "POST", body: JSON.stringify({ eventDate, shift, answers: payload }),
+        responseType: "json", credentials: "include",
+      });
+      toast({ title: "FTW berhasil dikirim", description: "Jawaban berhasil disimpan." });
+      setAnswers({});
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Gagal mengirim FTW.");
+    } finally { setSubmitting(false); }
+  }
+
+  if (!isAuthenticated) return <div className="rounded-lg border p-6">Silakan login menggunakan NIK untuk mengisi FTW.</div>;
+  if (role !== "te" && role !== "admin" && role !== "supervisor") return <div className="rounded-lg border p-6">Akun Anda tidak memiliki akses untuk mengisi FTW.</div>;
+
+  return <div className="mx-auto max-w-3xl space-y-5">
+    <div><h1 className="text-2xl font-bold">Fit to Work (FTW)</h1><p className="mt-1 text-sm text-muted-foreground">Lengkapi pemeriksaan kondisi kesiapan kerja sebelum memulai pekerjaan.</p></div>
+    {loading ? <p className="text-sm text-muted-foreground">Memuat formulir...</p> : !form ? <div className="rounded-lg border p-4 text-sm">{error || "Formulir FTW aktif belum tersedia."}</div> : <>
+      <div className="rounded-lg border bg-card p-4 space-y-3">
+        <h2 className="font-semibold">{form.title}</h2>
+        {form.description && <p className="text-sm text-muted-foreground">{form.description}</p>}
+        <div className="grid gap-3 sm:grid-cols-2">
+          <div><label className="mb-1 block text-sm font-medium">Tanggal Pemeriksaan</label><Input type="date" value={eventDate} onChange={e => setEventDate(e.target.value)} required /></div>
+          <div><label className="mb-1 block text-sm font-medium">Shift</label><select className="h-10 w-full rounded-md border bg-background px-3 text-sm" value={shift} onChange={e => setShift(e.target.value as "DAY" | "NIGHT")}><option value="DAY">Day Shift</option><option value="NIGHT">Night Shift</option></select></div>
+        </div>
+        <p className="text-xs text-muted-foreground">Kategori: {form.category} · Terjawab: {answeredCount}/{form.questions.length}</p>
+      </div>
+      <form onSubmit={submit} className="space-y-4">
+        {form.questions.sort((a,b) => a.sequenceNo-b.sequenceNo).map((q,index) => <section key={q.id} className="rounded-lg border bg-card p-4 space-y-3">
+          <div><p className="font-medium">{index+1}. {q.questionText} {q.isRequired && <span className="text-destructive">*</span>}</p>{q.helpText && <p className="mt-1 text-xs text-muted-foreground">{q.helpText}</p>}</div>
+          {q.answerType === "BOOLEAN" && <div className="flex gap-4"><label className="flex items-center gap-2 text-sm"><input type="radio" name={q.id} checked={answers[q.id]?.answerBoolean === true} onChange={() => setAnswer(q,{answerBoolean:true})}/> Ya</label><label className="flex items-center gap-2 text-sm"><input type="radio" name={q.id} checked={answers[q.id]?.answerBoolean === false} onChange={() => setAnswer(q,{answerBoolean:false})}/> Tidak</label></div>}
+          {q.answerType === "TEXT" && <Input value={answers[q.id]?.answerText ?? ""} onChange={e => setAnswer(q,{answerText:e.target.value})} required={q.isRequired}/>}
+          {q.answerType === "NUMBER" && <Input type="number" value={answers[q.id]?.answerNumber ?? ""} onChange={e => setAnswer(q,{answerNumber:e.target.value === "" ? undefined : Number(e.target.value)})} required={q.isRequired}/>}
+          {(q.answerType === "SINGLE_CHOICE" || q.answerType === "MULTIPLE_CHOICE") && <div className="space-y-2">{q.options.map(option => <label key={option.id} className="flex items-center gap-2 text-sm"><input type={q.answerType === "SINGLE_CHOICE" ? "radio" : "checkbox"} name={q.id} checked={answers[q.id]?.selectedOptionIds?.includes(option.id) ?? false} onChange={e => { const selected = answers[q.id]?.selectedOptionIds ?? []; setAnswer(q,{selectedOptionIds:q.answerType === "SINGLE_CHOICE" ? [option.id] : e.target.checked ? [...selected,option.id] : selected.filter(id=>id!==option.id)}); }}/>{option.optionLabel}</label>)}</div>}
+        </section>)}
+        {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+        <Button type="submit" disabled={submitting || answeredCount !== form.questions.length} className="w-full">{submitting ? "Mengirim..." : "Kirim FTW"}</Button>
+      </form>
+    </>}
+  </div>;
+}
