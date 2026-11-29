@@ -63,6 +63,7 @@ const memberFormSchema = z.object({
 	name: z.string().min(1, "Nama wajib diisi"),
 	department: z.string().min(1, "Departemen wajib diisi"),
 	jabatan: z.string().min(1, "Jabatan wajib diisi"),
+	accessRole: z.enum(["hse", "pjo", "supervisor", "te"]).nullable().default(null),
 	isPjo: z.boolean().default(false),
 	isHse: z.boolean().default(false),
 	isOnLeave: z.boolean().default(false),
@@ -291,6 +292,7 @@ export default function Members() {
 			name: "",
 			department: "Operation",
 			jabatan: "",
+			accessRole: null,
 			isPjo: false,
 			isSapParticipant: true,
 			isHse: false,
@@ -306,6 +308,7 @@ export default function Members() {
 	const applyPreset = (role: "pjo" | "hse" | "pengawas" | "crew") => {
 		form.setValue("isPjo", role === "pjo");
 		form.setValue("isHse", role === "hse");
+		form.setValue("accessRole", role === "pjo" || role === "hse" ? role : role === "pengawas" ? "supervisor" : role === "crew" ? "te" : null);
 
 		// Crew otomatis tidak masuk Monitoring SAP
 		form.setValue("isSapParticipant", role !== "crew");
@@ -355,6 +358,7 @@ export default function Members() {
 			name: member.name,
 			department: member.department,
 			jabatan: member.jabatan,
+			accessRole: member.accessRole ?? null,
 			isPjo: member.isPjo,
 			isHse: member.isHse,
 			targetTta: member.targetTta,
@@ -998,6 +1002,25 @@ export default function Members() {
 															</FormItem>
 														)}
 													/>
+													<FormField
+														control={form.control}
+														name="accessRole"
+														render={({ field }) => (
+															<FormItem>
+																<FormLabel className="text-xs">Role Akses Dashboard</FormLabel>
+																<FormControl>
+																	<select className="h-10 w-full rounded-md border bg-background px-3 text-sm" value={field.value ?? "none"} onChange={(event) => field.onChange(event.target.value === "none" ? null : event.target.value)}>
+																	<option value="none">Belum ditetapkan (Viewer)</option>
+																	<option value="hse">HSE — Admin</option>
+																	<option value="pjo">PJO — Read-only</option>
+																	<option value="supervisor">Pengawas — Supervisor</option>
+																	<option value="te">Crew — TE</option>
+																</select>
+															</FormControl>
+														</FormItem>
+													)}
+													/>
+
 													<FormField
 														control={form.control}
 														name="isOnLeave"
