@@ -173,7 +173,7 @@ export default function OperationalReports() {
         </>}
       </CardContent></Card>
     </div>}
-    {tab === "ftw" && <Card><CardHeader><CardTitle>Form Fit To Work</CardTitle><p className="text-sm text-muted-foreground">Kuesioner aktif sesuai kategori personel yang terhubung ke akun.</p></CardHeader><CardContent>
+    {tab === "ftw" && <div className="space-y-5"><Card><CardHeader><CardTitle>Form Fit To Work</CardTitle><p className="text-sm text-muted-foreground">Kuesioner aktif sesuai kategori personel yang terhubung ke akun.</p></CardHeader><CardContent>
       {questionnaireQuery.isLoading ? <p className="text-sm text-muted-foreground">Memuat kuesioner...</p> : questionnaireQuery.error ? <p className="text-sm text-destructive">{(questionnaireQuery.error as Error).message}</p> : questionnaire ? (account.nik && account.role !== "pjo" ? <form onSubmit={submitFtw} className="space-y-4">
         <div className="grid gap-3 sm:grid-cols-4"><div><label className="text-sm font-medium">Tanggal</label><Input className="mt-1" type="date" value={eventDate} onChange={(e) => setEventDate(e.target.value)} required /></div><div><label className="text-sm font-medium">Shift</label><select className="mt-1 h-10 w-full rounded-md border bg-background px-3" value={ftwShift} onChange={(e) => setFtwShift(e.target.value)}><option value="DAY">Day Shift</option><option value="NIGHT">Night Shift</option></select></div><div><label className="text-sm font-medium">Kategori</label><Input className="mt-1" value={questionnaire.category} readOnly /></div></div>
         {questionnaire.questions.map((q, index) => <div key={q.id} className="rounded-lg border p-4"><p className="text-sm font-semibold">{index + 1}. {q.questionText}{q.isRequired && <span className="text-destructive"> *</span>}</p>{q.helpText && <p className="mt-1 text-xs text-muted-foreground">{q.helpText}</p>}
@@ -187,6 +187,6 @@ export default function OperationalReports() {
     </CardContent></Card>
       <Card className="mt-5"><CardHeader><CardTitle>Riwayat Laporan Fit To Work</CardTitle><p className="text-sm text-muted-foreground">{account.role === "te" ? "Riwayat FTW milik sendiri." : "Daftar seluruh laporan FTW yang telah dikirim."}</p></CardHeader><CardContent>
         {ftwHistoryQuery.isLoading ? <p className="text-sm text-muted-foreground">Memuat riwayat...</p> : ftwHistoryQuery.error ? <p className="text-sm text-destructive">{(ftwHistoryQuery.error as Error).message}</p> : (ftwHistoryQuery.data ?? []).length === 0 ? <p className="text-sm text-muted-foreground">Belum ada laporan FTW.</p> : <div className="overflow-x-auto"><table className="w-full text-left text-sm"><thead><tr className="border-b text-muted-foreground"><th className="p-2">Tanggal</th><th className="p-2">Shift</th><th className="p-2">NIK</th><th className="p-2">Kategori</th><th className="p-2">Waktu Submit</th></tr></thead><tbody>{(ftwHistoryQuery.data ?? []).map((item) => <tr key={item.id} className="border-b last:border-0"><td className="p-2">{item.eventDate}</td><td className="p-2">{item.shift === "DAY" ? "Day" : "Night"}</td><td className="p-2">{item.nik}</td><td className="p-2">{item.category}</td><td className="p-2">{new Date(item.submittedAt).toLocaleString("id-ID")}</td></tr>)}</tbody></table></div>}
-      </CardContent></Card>}
+      </CardContent></Card></div>}
   </div>;
 }
