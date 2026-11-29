@@ -49,6 +49,7 @@ import { useToast } from "@/hooks/use-toast";
 import { useQueryClient } from "@tanstack/react-query";
 import { format } from "date-fns";
 import { readNdjsonStream, getResponseErrorMessage } from "@/lib/ndjson-stream";
+import { putChunkWithRetry } from "@/lib/upload-chunk";
 type UploadStageStatus = "pending" | "processing" | "completed" | "failed";
 
 type UploadStage = {
@@ -238,18 +239,15 @@ export default function UploadData() {
 				const urlResult = await urlResponse.json();
 
 				// 2. Upload chunk langsung ke Supabase Storage
-				const uploadResponse = await fetch(urlResult.signedUrl, {
-					method: "PUT",
-					headers: {
-						"Content-Type":
-							"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-					},
-					body: chunk,
-				});
+				const uploadResponse = await putChunkWithRetry(
+					urlResult.signedUrl,
+					chunk,
+					"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+				);
 
 				if (!uploadResponse.ok) {
 					throw new Error(
-						`Gagal mengupload chunk ${index + 1} dari ${totalChunks}`,
+						`Gagal mengupload chunk ${index + 1} dari ${totalChunks} (HTTP ${uploadResponse.status})`,
 					);
 				}
 
