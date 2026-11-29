@@ -14,6 +14,7 @@ import SafetyCampaign from "@/pages/safety-campaign";
 import Sosialisasi from "@/pages/sosialisasi";
 import SafetyTalk from "@/pages/safety-talk";
 import Login from "@/pages/login";
+import OperationalReports from "@/pages/operational-reports";
 
 const queryClient = new QueryClient();
 
@@ -38,6 +39,7 @@ function Router() {
       <Route path="/safety-campaign" component={SafetyCampaign} />
       <Route path="/sosialisasi" component={Sosialisasi} />
       <Route path="/safety-talk" component={SafetyTalk} />
+      <Route path="/operational-reports" component={OperationalReports} />
       <Route component={NotFound} />
     </Switch>
   );
