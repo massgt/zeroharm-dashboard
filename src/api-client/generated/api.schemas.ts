@@ -14,6 +14,7 @@ export interface TeamMember {
 	name: string;
 	department: string;
 	jabatan: string;
+	accessRole?: "hse" | "pjo" | "supervisor" | "te" | null;
 	isPjo: boolean;
 	isHse: boolean;
 	isOnLeave: boolean;
@@ -51,6 +52,7 @@ export interface UpdateMemberBody {
 	name?: string;
 	department?: string;
 	jabatan?: string;
+	accessRole?: "hse" | "pjo" | "supervisor" | "te" | null;
 	isPjo?: boolean;
 	isHse?: boolean;
 	isOnLeave?: boolean;
@@ -74,6 +76,7 @@ export interface TeamMemberInput {
 	name: string;
 	department: string;
 	jabatan: string;
+	accessRole?: "hse" | "pjo" | "supervisor" | "te" | null;
 	isPjo: boolean;
 	isHse: boolean;
 	targetTta: number;
@@ -124,6 +127,7 @@ export interface MemberProgress {
 	name: string;
 	department: string;
 	jabatan: string;
+	accessRole?: "hse" | "pjo" | "supervisor" | "te" | null;
 	isPjo: boolean;
 	isHse: boolean;
 	isPengawas: boolean;
