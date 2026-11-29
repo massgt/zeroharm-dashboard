@@ -51,6 +51,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
 		{ href: "/", icon: Activity, label: "Dashboard", section: "MONITORING" },
 		{ href: "/summary", icon: FileBarChart, label: "Summary SAP" },
 		{ href: "/safety-talk", icon: Activity, label: "Safety Talk", section: "SAFETY PROGRAM" },
+		...(role === "te" || isAdmin ? [{ href: "/ftw", icon: BookOpen, label: "Fit to Work (FTW)" }] : []),
 		{ href: "/sosialisasi", icon: BookOpen, label: "Sosialisasi IBPR & GR" },
 		{ href: "/safety-campaign", icon: Megaphone, label: "Safety Campaign" },
 		...(isAdmin ? [
