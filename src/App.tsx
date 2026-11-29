@@ -14,6 +14,7 @@ import SafetyCampaign from "@/pages/safety-campaign";
 import Sosialisasi from "@/pages/sosialisasi";
 import SafetyTalk from "@/pages/safety-talk";
 import Login from "@/pages/login";
+import FTW from "@/pages/ftw";
 
 const queryClient = new QueryClient();
 
@@ -31,6 +32,7 @@ function Router() {
     <Switch>
       <Route path="/" component={Dashboard} />
       <Route path="/login" component={Login} />
+      <Route path="/ftw" component={FTW} />
       <Route path="/upload">
         <AdminRoute component={UploadData} />
       </Route>
