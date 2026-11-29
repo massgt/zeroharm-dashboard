@@ -92,6 +92,8 @@ export default function Login() {
         ) : (
           <form onSubmit={handleChangePassword} className="space-y-4">
             <div className="text-sm text-muted-foreground">NIK: <strong>{nik || "Akun terverifikasi"}</strong> · Role: <strong>{role.toUpperCase()}</strong></div>
+            <div><label htmlFor="password" className="text-sm font-medium">Password Saat Ini</label>
+              <Input id="password" type="password" value={password} onChange={e => setPassword(e.target.value)} autoComplete="current-password" required className="mt-1.5" /></div>
             <div><label htmlFor="new-password" className="text-sm font-medium">Password Baru</label>
               <Input id="new-password" type="password" value={newPassword} onChange={e => setNewPassword(e.target.value)} autoComplete="new-password" minLength={12} required className="mt-1.5" /></div>
             <div><label htmlFor="confirm-password" className="text-sm font-medium">Konfirmasi Password Baru</label>
