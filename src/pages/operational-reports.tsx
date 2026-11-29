@@ -43,6 +43,10 @@ export default function OperationalReports() {
   const [eventDate, setEventDate] = useState(today);
   const [ftwShift, setFtwShift] = useState("DAY");
   const [answers, setAnswers] = useState<Record<string, { boolean?: boolean; text?: string; number?: string; options?: string[] }>>({});
+  const [newUsername, setNewUsername] = useState("");
+  const [newPassword, setNewPassword] = useState("");
+  const [newRole, setNewRole] = useState("supervisor");
+  const [newNik, setNewNik] = useState("");
 
   useEffect(() => {
     api<{ authenticated: boolean; account: Account }>("/auth/accounts/me")
@@ -61,6 +65,12 @@ export default function OperationalReports() {
     queryFn: () => api<Schedule>(`/p5m/schedules/${activeSchedule}`),
     enabled: !!activeSchedule && !!account,
   });
+  const accountsQuery = useQuery({
+    queryKey: ["operational-accounts"],
+    queryFn: () => api<Array<{ id: string; username: string; role: string; nik: string | null; isActive: boolean; createdAt: string; lastLoginAt: string | null }>>("/accounts"),
+    enabled: account?.role === "admin",
+    retry: false,
+  });
   const questionnaireQuery = useQuery({
     queryKey: ["ftw-questionnaire", account?.id],
     queryFn: () => api<Questionnaire>("/ftw/questionnaire"),
@@ -75,6 +85,17 @@ export default function OperationalReports() {
   const questionnaire = questionnaireQuery.data;
   const selectedItems = schedule?.items ?? [];
 
+  const createAccount = async (event: React.FormEvent) => {
+    event.preventDefault(); setNotice("");
+    try {
+      await api("/accounts", { method: "POST", body: JSON.stringify({
+        username: newUsername, password: newPassword, role: newRole, nik: newNik.trim() || null,
+      }) });
+      await qc.invalidateQueries({ queryKey: ["operational-accounts"] });
+      setNewUsername(""); setNewPassword(""); setNewNik("");
+      setNotice("Akun operasional berhasil dibuat.");
+    } catch (error) { setNotice(error instanceof Error ? error.message : "Gagal membuat akun."); }
+  };
   const login = async (event: React.FormEvent) => {
     event.preventDefault(); setAuthError("");
     try {
@@ -145,6 +166,22 @@ export default function OperationalReports() {
       <Button variant={tab === "p5m" ? "default" : "ghost"} onClick={() => setTab("p5m")}>P5M</Button>
       <Button variant={tab === "ftw" ? "default" : "ghost"} onClick={() => setTab("ftw")}>Fit To Work</Button>
     </div>
+    {account.role === "admin" && <Card>
+      <CardHeader><CardTitle>Manajemen Akun Operasional</CardTitle><p className="text-sm text-muted-foreground">Buat akun dan tetapkan role serta NIK personel. Password minimal 12 karakter.</p></CardHeader>
+      <CardContent className="space-y-5">
+        <form onSubmit={createAccount} className="grid gap-3 md:grid-cols-2 xl:grid-cols-5">
+          <div><label className="mb-1 block text-sm font-medium">Username</label><Input value={newUsername} onChange={(e) => setNewUsername(e.target.value)} minLength={3} maxLength={64} pattern="[a-zA-Z0-9._-]+" required /></div>
+          <div><label className="mb-1 block text-sm font-medium">Password</label><Input type="password" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} minLength={12} autoComplete="new-password" required /></div>
+          <div><label className="mb-1 block text-sm font-medium">Role</label><select className="h-10 w-full rounded-md border bg-background px-3" value={newRole} onChange={(e) => setNewRole(e.target.value)}>{["admin","pjo","supervisor","hse","te","technician","worker"].map((role) => <option key={role} value={role}>{role.toUpperCase()}</option>)}</select></div>
+          <div><label className="mb-1 block text-sm font-medium">NIK (wajib untuk Worker)</label><Input value={newNik} onChange={(e) => setNewNik(e.target.value)} placeholder="NIK personel" required={newRole === "worker"} /></div>
+          <div className="flex items-end"><Button type="submit" className="w-full"><Plus className="mr-2 h-4 w-4" />Buat Akun</Button></div>
+        </form>
+        <div>
+          <h3 className="mb-2 text-sm font-semibold">Daftar akun</h3>
+          {accountsQuery.isLoading ? <p className="text-sm text-muted-foreground">Memuat akun...</p> : accountsQuery.error ? <p role="alert" className="text-sm text-destructive">{(accountsQuery.error as Error).message}</p> : <div className="overflow-x-auto"><table className="w-full text-left text-sm"><thead><tr className="border-b text-muted-foreground"><th className="p-2">Username</th><th className="p-2">Role</th><th className="p-2">NIK</th><th className="p-2">Status</th><th className="p-2">Login terakhir</th></tr></thead><tbody>{(accountsQuery.data ?? []).map((item) => <tr key={item.id} className="border-b last:border-0"><td className="p-2 font-medium">{item.username}</td><td className="p-2">{item.role.toUpperCase()}</td><td className="p-2">{item.nik || "—"}</td><td className="p-2"><Badge variant={item.isActive ? "default" : "secondary"}>{item.isActive ? "Aktif" : "Nonaktif"}</Badge></td><td className="p-2">{item.lastLoginAt ? new Date(item.lastLoginAt).toLocaleString("id-ID") : "Belum login"}</td></tr>)}</tbody></table></div>}
+        </div>
+      </CardContent>
+    </Card>}
     {notice && <div role="status" className="rounded-lg border bg-muted/40 p-3 text-sm">{notice}</div>}
     {tab === "p5m" && <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(320px,0.85fr)]">
       <Card><CardHeader><CardTitle className="flex items-center gap-2"><CalendarDays className="h-5 w-5" />Jadwal P5M</CardTitle></CardHeader><CardContent className="space-y-3">
