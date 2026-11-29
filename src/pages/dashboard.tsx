@@ -231,9 +231,24 @@ function OverallStatus({ pct }: { pct: number }) {
 // --- Table Component Detail Kepatuhan -----------------------------------------
 function ComplianceMemberTable({ members }: { members: ComplianceMember[] }) {
 	const [view, setView] = useState<"all" | "onsite">("onsite");
+	const [searchTerm, setSearchTerm] = useState("");
 
 	const onsiteMembers = members.filter((m) => !m.isOnLeave);
-	const displayedMembers = view === "onsite" ? onsiteMembers : members;
+	const baseMembers = view === "onsite" ? onsiteMembers : members;
+	const normalizedSearch = searchTerm.trim().toLocaleLowerCase("id-ID");
+	const displayedMembers = normalizedSearch
+		? baseMembers.filter((member) =>
+				[
+					member.name,
+					member.nik,
+					member.jabatan,
+					member.department ?? "",
+				]
+					.join(" ")
+					.toLocaleLowerCase("id-ID")
+					.includes(normalizedSearch),
+			)
+			: baseMembers;
 
 	return (
 		<div className="rounded-2xl border bg-card shadow-sm overflow-hidden">
@@ -249,7 +264,18 @@ function ComplianceMemberTable({ members }: { members: ComplianceMember[] }) {
 					</p>
 				</div>
 
-				<div className="flex w-full sm:w-auto items-center rounded-xl bg-muted p-1 shrink-0">
+				<div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:items-center sm:justify-end">
+					<label className="relative w-full sm:w-56">
+						<span className="sr-only">Cari nama, NIK, atau jabatan</span>
+						<input
+							type="search"
+							value={searchTerm}
+							onChange={(event) => setSearchTerm(event.target.value)}
+							placeholder="Cari anggota..."
+							className="h-10 w-full rounded-lg border bg-background px-3 text-sm outline-none transition placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring"
+						/>
+					</label>
+					<div className="flex w-full sm:w-auto items-center rounded-xl bg-muted p-1 shrink-0">
 					<button
 						type="button"
 						onClick={() => setView("all")}
@@ -274,6 +300,7 @@ function ComplianceMemberTable({ members }: { members: ComplianceMember[] }) {
 						Onsite{" "}
 						<span className="ml-1 font-bold">{onsiteMembers.length}</span>
 					</button>
+					</div>
 				</div>
 			</div>
 
@@ -383,7 +410,9 @@ function ComplianceMemberTable({ members }: { members: ComplianceMember[] }) {
 
 			{displayedMembers.length === 0 && (
 				<div className="px-6 py-12 text-center text-sm text-muted-foreground">
-					Tidak ada data anggota.
+					{normalizedSearch
+						? "Tidak ada anggota yang sesuai dengan pencarian."
+						: "Tidak ada data anggota."}
 				</div>
 			)}
 		</div>
