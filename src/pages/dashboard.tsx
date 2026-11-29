@@ -262,6 +262,10 @@ function ComplianceMemberTable({ members }: { members: ComplianceMember[] }) {
 					<p className="text-sm text-muted-foreground mt-1">
 						Rincian pencapaian target SAP dan OPK setiap anggota
 					</p>
+					<p className="mt-2 text-xs text-muted-foreground" aria-live="polite">
+						Menampilkan <span className="font-semibold text-foreground">{displayedMembers.length}</span> dari {baseMembers.length} anggota
+						{normalizedSearch ? " sesuai pencarian" : ""}
+					</p>
 				</div>
 
 				<div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:items-center sm:justify-end">
