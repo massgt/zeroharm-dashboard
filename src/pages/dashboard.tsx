@@ -1111,12 +1111,12 @@ export default function Dashboard() {
 			: [];
 
 	return (
-		<main id="dashboard-capture">
+		<main id="dashboard-capture" className="dashboard-shell">
 			<div className="space-y-6" ref={dashboardRef}>
 				{/* Header */}
-				<div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+				<div className="dashboard-page-header flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
 					<div className="min-w-0">
-						<h1 className="text-2xl sm:text-3xl font-bold tracking-tight">
+						<h1 className="text-2xl sm:text-3xl font-bold tracking-tight dashboard-page-title">
 							Dashboard Kepatuhan SAP
 						</h1>
 
@@ -1173,7 +1173,7 @@ export default function Dashboard() {
 				) : dashboard ? (
 					<>
 						{/* KPI Cards */}
-						<div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3 sm:gap-4">
+						<div className="dashboard-kpi-grid grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3 sm:gap-4">
 							<Card>
 								<CardContent className="p-5">
 									<div className="flex items-center justify-between mb-3">
@@ -1272,7 +1272,7 @@ export default function Dashboard() {
 
 						{/* Belum Lapor + Cuti */}
 						{(notReportedList.length > 0 || onLeaveList.length > 0) && (
-							<div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+							<div className="dashboard-alert-grid grid grid-cols-1 md:grid-cols-2 gap-4">
 								{notReportedList.length > 0 && (
 									<Card className="border-rose-500/30 bg-rose-500/5">
 										<CardHeader className="pb-3">
@@ -1343,7 +1343,7 @@ export default function Dashboard() {
 						/>
 
 						{/* Charts */}
-						<div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+						<div className="dashboard-chart-grid grid grid-cols-1 lg:grid-cols-3 gap-4">
 							<Card className="lg:col-span-2">
 								<CardHeader className="pb-2">
 									<CardTitle className="text-sm font-semibold">
