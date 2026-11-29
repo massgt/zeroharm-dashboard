@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Link } from "wouter";
+import { Link, useLocation } from "wouter";
 import { useAuth } from "@/auth/auth-context";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { CalendarDays, ClipboardCheck, LogOut, Plus, RefreshCw } from "lucide-react";
@@ -9,7 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
 
-type Account = { id: string; username: string; role: string; nik: string | null };
+type Account = { id: string; username: string; role: string; nik: string | null; mustChangePassword: boolean };
 type P5MItem = { id: string; sequenceNo: number; activityTitle: string; activityDetail: string | null; location: string | null };
 type Schedule = { id: string; scheduleDate: string; title: string; notes: string | null; status: string; items?: P5MItem[]; submissions?: Array<{ id: string; shift: string; submittedAt: string; items: Array<{ id: string; isCompliant: boolean; actualTitle: string | null; notes: string | null; scheduleItemId: string }> }> };
 type Question = { id: string; questionText: string; answerType: "BOOLEAN" | "SINGLE_CHOICE" | "MULTIPLE_CHOICE" | "TEXT" | "NUMBER"; isRequired: boolean; helpText: string | null; options: Array<{ id: string; optionLabel: string }> };
@@ -29,6 +29,7 @@ const today = new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Makassar"
 
 export default function OperationalReports() {
   const qc = useQueryClient();
+  const [, setLocation] = useLocation();
   const { logout: logoutSession } = useAuth();
   const [account, setAccount] = useState<Account | null>(null);
   const [checking, setChecking] = useState(true);
@@ -48,7 +49,7 @@ export default function OperationalReports() {
 
   useEffect(() => {
     api<{ authenticated: boolean; account: Account }>("/auth/accounts/me")
-      .then((result) => setAccount(result.account))
+      .then((result) => { setAccount(result.account); if (result.account.mustChangePassword) setLocation("/login"); })
       .catch(() => setAccount(null))
       .finally(() => setChecking(false));
   }, []);
