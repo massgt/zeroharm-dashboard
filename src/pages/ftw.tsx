@@ -31,7 +31,8 @@ export default function FTW() {
     return () => { active = false; };
   }, []);
 
-  const answeredCount = useMemo(() => form?.questions.filter(q => {
+  const requiredCount = form?.questions.filter(q => q.isRequired).length ?? 0;
+  const answeredCount = useMemo(() => form?.questions.filter(q => q.isRequired).filter(q => {
     const a = answers[q.id];
     if (!a) return false;
     if (q.answerType === "BOOLEAN") return typeof a.answerBoolean === "boolean";
@@ -49,7 +50,7 @@ export default function FTW() {
     if (!form) return;
     setError(""); setSubmitting(true);
     try {
-      const payload = form.questions.map(q => ({ questionId: q.id, ...(answers[q.id] ?? {}) }));
+      const payload = form.questions.filter(q => q.isRequired || Boolean(answers[q.id])).map(q => ({ questionId: q.id, ...(answers[q.id] ?? {}) }));
       await customFetch("/api/ftw/submissions", {
         method: "POST", body: JSON.stringify({ eventDate, shift, answers: payload }),
         responseType: "json", credentials: "include",
@@ -74,7 +75,7 @@ export default function FTW() {
           <div><label className="mb-1 block text-sm font-medium">Tanggal Pemeriksaan</label><Input type="date" value={eventDate} onChange={e => setEventDate(e.target.value)} required /></div>
           <div><label className="mb-1 block text-sm font-medium">Shift</label><select className="h-10 w-full rounded-md border bg-background px-3 text-sm" value={shift} onChange={e => setShift(e.target.value as "DAY" | "NIGHT")}><option value="DAY">Day Shift</option><option value="NIGHT">Night Shift</option></select></div>
         </div>
-        <p className="text-xs text-muted-foreground">Kategori: {form.category} · Terjawab: {answeredCount}/{form.questions.length}</p>
+        <p className="text-xs text-muted-foreground">Kategori: {form.category} · Terjawab: {answeredCount}/{requiredCount} pertanyaan wajib</p>
       </div>
       <form onSubmit={submit} className="space-y-4">
         {form.questions.sort((a,b) => a.sequenceNo-b.sequenceNo).map((q,index) => <section key={q.id} className="rounded-lg border bg-card p-4 space-y-3">
@@ -85,7 +86,7 @@ export default function FTW() {
           {(q.answerType === "SINGLE_CHOICE" || q.answerType === "MULTIPLE_CHOICE") && <div className="space-y-2">{q.options.map(option => <label key={option.id} className="flex items-center gap-2 text-sm"><input type={q.answerType === "SINGLE_CHOICE" ? "radio" : "checkbox"} name={q.id} checked={answers[q.id]?.selectedOptionIds?.includes(option.id) ?? false} onChange={e => { const selected = answers[q.id]?.selectedOptionIds ?? []; setAnswer(q,{selectedOptionIds:q.answerType === "SINGLE_CHOICE" ? [option.id] : e.target.checked ? [...selected,option.id] : selected.filter(id=>id!==option.id)}); }}/>{option.optionLabel}</label>)}</div>}
         </section>)}
         {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
-        <Button type="submit" disabled={submitting || answeredCount !== form.questions.length} className="w-full">{submitting ? "Mengirim..." : "Kirim FTW"}</Button>
+        <Button type="submit" disabled={submitting || answeredCount !== requiredCount} className="w-full">{submitting ? "Mengirim..." : "Kirim FTW"}</Button>
       </form>
     </>}
   </div>;
