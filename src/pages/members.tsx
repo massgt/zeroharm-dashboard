@@ -8,7 +8,9 @@ import {
 	getListMembersQueryKey,
 } from "@/api-client";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import MasterDataEmployees from "@/pages/members/master-data";
+import { lazy, Suspense } from "react";
+
+const MasterDataEmployees = lazy(() => import("@/pages/members/master-data"));
 import type { TeamMember } from "@/api-client/generated/api.schemas";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -1297,7 +1299,9 @@ export default function Members() {
 			</TabsContent>
 
 			<TabsContent value="master-data">
-				<MasterDataEmployees onAdd={handleAddNew} onEdit={handleEdit} />
+				<Suspense fallback={<div className="rounded-xl border bg-background p-6 text-sm text-muted-foreground" role="status">Memuat Master Data Karyawan...</div>}>
+					<MasterDataEmployees onAdd={handleAddNew} onEdit={handleEdit} />
+				</Suspense>
 			</TabsContent>
 		</Tabs>
 	);

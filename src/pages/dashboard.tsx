@@ -231,9 +231,24 @@ function OverallStatus({ pct }: { pct: number }) {
 // --- Table Component Detail Kepatuhan -----------------------------------------
 function ComplianceMemberTable({ members }: { members: ComplianceMember[] }) {
 	const [view, setView] = useState<"all" | "onsite">("onsite");
+	const [searchTerm, setSearchTerm] = useState("");
 
 	const onsiteMembers = members.filter((m) => !m.isOnLeave);
-	const displayedMembers = view === "onsite" ? onsiteMembers : members;
+	const baseMembers = view === "onsite" ? onsiteMembers : members;
+	const normalizedSearch = searchTerm.trim().toLocaleLowerCase("id-ID");
+	const displayedMembers = normalizedSearch
+		? baseMembers.filter((member) =>
+				[
+					member.name,
+					member.nik,
+					member.jabatan,
+					member.department ?? "",
+				]
+					.join(" ")
+					.toLocaleLowerCase("id-ID")
+					.includes(normalizedSearch),
+			)
+			: baseMembers;
 
 	return (
 		<div className="rounded-2xl border bg-card shadow-sm overflow-hidden">
@@ -247,9 +262,24 @@ function ComplianceMemberTable({ members }: { members: ComplianceMember[] }) {
 					<p className="text-sm text-muted-foreground mt-1">
 						Rincian pencapaian target SAP dan OPK setiap anggota
 					</p>
+					<p className="mt-2 text-xs text-muted-foreground" aria-live="polite">
+						Menampilkan <span className="font-semibold text-foreground">{displayedMembers.length}</span> dari {baseMembers.length} anggota
+						{normalizedSearch ? " sesuai pencarian" : ""}
+					</p>
 				</div>
 
-				<div className="flex w-full sm:w-auto items-center rounded-xl bg-muted p-1 shrink-0">
+				<div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:items-center sm:justify-end">
+					<label className="relative w-full sm:w-56">
+						<span className="sr-only">Cari nama, NIK, atau jabatan</span>
+						<input
+							type="search"
+							value={searchTerm}
+							onChange={(event) => setSearchTerm(event.target.value)}
+							placeholder="Cari anggota..."
+							className="h-10 w-full rounded-lg border bg-background px-3 text-sm outline-none transition placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring"
+						/>
+					</label>
+					<div className="flex w-full sm:w-auto items-center rounded-xl bg-muted p-1 shrink-0">
 					<button
 						type="button"
 						onClick={() => setView("all")}
@@ -274,6 +304,7 @@ function ComplianceMemberTable({ members }: { members: ComplianceMember[] }) {
 						Onsite{" "}
 						<span className="ml-1 font-bold">{onsiteMembers.length}</span>
 					</button>
+					</div>
 				</div>
 			</div>
 
@@ -383,7 +414,9 @@ function ComplianceMemberTable({ members }: { members: ComplianceMember[] }) {
 
 			{displayedMembers.length === 0 && (
 				<div className="px-6 py-12 text-center text-sm text-muted-foreground">
-					Tidak ada data anggota.
+					{normalizedSearch
+						? "Tidak ada anggota yang sesuai dengan pencarian."
+						: "Tidak ada data anggota."}
 				</div>
 			)}
 		</div>
@@ -1111,12 +1144,12 @@ export default function Dashboard() {
 			: [];
 
 	return (
-		<main id="dashboard-capture">
+		<main id="dashboard-capture" className="dashboard-shell">
 			<div className="space-y-6" ref={dashboardRef}>
 				{/* Header */}
-				<div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+				<div className="dashboard-page-header flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
 					<div className="min-w-0">
-						<h1 className="text-2xl sm:text-3xl font-bold tracking-tight">
+						<h1 className="text-2xl sm:text-3xl font-bold tracking-tight dashboard-page-title">
 							Dashboard Kepatuhan SAP
 						</h1>
 
@@ -1173,7 +1206,7 @@ export default function Dashboard() {
 				) : dashboard ? (
 					<>
 						{/* KPI Cards */}
-						<div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3 sm:gap-4">
+						<div className="dashboard-kpi-grid grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3 sm:gap-4">
 							<Card>
 								<CardContent className="p-5">
 									<div className="flex items-center justify-between mb-3">
@@ -1272,7 +1305,7 @@ export default function Dashboard() {
 
 						{/* Belum Lapor + Cuti */}
 						{(notReportedList.length > 0 || onLeaveList.length > 0) && (
-							<div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+							<div className="dashboard-alert-grid grid grid-cols-1 md:grid-cols-2 gap-4">
 								{notReportedList.length > 0 && (
 									<Card className="border-rose-500/30 bg-rose-500/5">
 										<CardHeader className="pb-3">
@@ -1343,7 +1376,7 @@ export default function Dashboard() {
 						/>
 
 						{/* Charts */}
-						<div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+						<div className="dashboard-chart-grid grid grid-cols-1 lg:grid-cols-3 gap-4">
 							<Card className="lg:col-span-2">
 								<CardHeader className="pb-2">
 									<CardTitle className="text-sm font-semibold">
@@ -1359,7 +1392,10 @@ export default function Dashboard() {
 											Tidak ada data anggota onsite
 										</div>
 									) : (
-										<div className="h-[220px]">
+										<div
+											className="w-full"
+											style={{ height: Math.max(220, barChartData.length * 36) }}
+										>
 											<ResponsiveContainer width="100%" height="100%">
 												<BarChart
 													data={barChartData}
