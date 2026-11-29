@@ -323,8 +323,8 @@ export default function MasterDataEmployees({
 				"Data nama, departemen, jabatan, dan status kehadiran diperbarui.",
 			],
 			[
-				"Role SAP",
-				"Role PJO, HSE, dan target SAP karyawan lama tetap dipertahankan.",
+				"Role dan Target",
+				"Role dan target SAP/OPK karyawan lama diperbarui mengikuti nilai pada file import.",
 			],
 			[
 				"Data Kosong",
