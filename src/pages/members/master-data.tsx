@@ -29,6 +29,7 @@ import {
 type EmployeeStatus = "all" | "onsite" | "leave";
 type EmploymentFilter = "all" | "active" | "inactive";
 type EmployeeRole = "PJO" | "HSE" | "PENGAWAS" | "CREW" | "TE";
+type FtwCategory = "GENERAL" | "DRIVER" | "NON_DRIVER";
 
 const defaultTargets = {
 	PJO: {
@@ -143,6 +144,7 @@ interface EmployeeImportPreviewRow {
 	department: string;
 	jabatan: string;
 	role: EmployeeRole;
+	ftwCategory: FtwCategory;
 	status: "ONSITE" | "CUTI";
 	action: "BARU" | "UPDATE";
 }
@@ -222,6 +224,7 @@ export default function MasterDataEmployees({
 			{ header: "Departemen", key: "departemen", width: 25 },
 			{ header: "Jabatan", key: "jabatan", width: 35 },
 			{ header: "Role", key: "role", width: 18 },
+			{ header: "FTW Category", key: "ftwCategory", width: 20 },
 			{ header: "Status", key: "status", width: 18 },
 			...targetColumns,
 		];
@@ -274,7 +277,7 @@ export default function MasterDataEmployees({
 		// FILTER
 		sheet.autoFilter = {
 			from: "A1",
-			to: "R501",
+			to: "T501",
 		};
 
 		// DROPDOWN STATUS
@@ -289,6 +292,15 @@ export default function MasterDataEmployees({
 			};
 
 			sheet.getCell(`F${row}`).dataValidation = {
+				type: "list",
+				allowBlank: false,
+				formulae: ['"GENERAL,DRIVER,NON_DRIVER"'],
+				showErrorMessage: true,
+				errorTitle: "Kategori FTW tidak valid",
+				error: "Pilih GENERAL, DRIVER, atau NON_DRIVER.",
+			};
+
+			sheet.getCell(`G${row}`).dataValidation = {
 				type: "list",
 				allowBlank: false,
 				formulae: ['"ONSITE,CUTI"'],
@@ -310,6 +322,7 @@ export default function MasterDataEmployees({
 			["Nama", "Nama lengkap karyawan."],
 			["Departemen", "Departemen atau bagian karyawan."],
 			["Jabatan", "Jabatan resmi karyawan."],
+			["FTW Category", "Pilih GENERAL, DRIVER, atau NON_DRIVER. Untuk personel TE, pilih DRIVER atau NON_DRIVER sesuai fungsi pekerjaannya."],
 			["Status", "Pilih ONSITE atau CUTI melalui dropdown."],
 			[
 				"Pengisian Data",
@@ -475,6 +488,7 @@ export default function MasterDataEmployees({
 			const departmentCol = getColumn("Departemen", "Department");
 			const jabatanCol = getColumn("Jabatan", "Position");
 			const roleCol = getColumn("Role");
+			const ftwCategoryCol = getColumn("FTW Category", "Kategori FTW");
 			const statusCol = getColumn("Status", "Status Kehadiran");
 
 			if (
@@ -483,10 +497,11 @@ export default function MasterDataEmployees({
 				!departmentCol ||
 				!jabatanCol ||
 				!roleCol ||
+				!ftwCategoryCol ||
 				!statusCol
 			) {
 				throw new Error(
-					"Header wajib: NIK, Nama, Departemen, Jabatan, Role, Status.",
+					"Header wajib: NIK, Nama, Departemen, Jabatan, Role, FTW Category, Status.",
 				);
 			}
 
@@ -506,6 +521,7 @@ export default function MasterDataEmployees({
 				const department = normalize(row.getCell(departmentCol).value);
 				const jabatan = normalize(row.getCell(jabatanCol).value);
 				const role = normalize(row.getCell(roleCol).value).toUpperCase();
+				const ftwCategory = normalize(row.getCell(ftwCategoryCol).value).toUpperCase() || "GENERAL";
 				const status = normalize(row.getCell(statusCol).value).toUpperCase();
 
 				if (!nik || !name || !department || !jabatan || !status) {
@@ -548,6 +564,15 @@ export default function MasterDataEmployees({
 					return;
 				}
 
+				if (!["GENERAL", "DRIVER", "NON_DRIVER"].includes(ftwCategory)) {
+					errors.push({ row: rowNumber, nik, reason: "Kategori FTW harus GENERAL, DRIVER, atau NON_DRIVER." });
+					return;
+				}
+				if (role === "TE" && ftwCategory === "GENERAL") {
+					errors.push({ row: rowNumber, nik, reason: "Personel TE wajib memilih kategori DRIVER atau NON_DRIVER." });
+					return;
+				}
+
 				rows.push({
 					row: rowNumber,
 					nik,
@@ -555,6 +580,7 @@ export default function MasterDataEmployees({
 					department,
 					jabatan,
 					role: role as EmployeeRole,
+					ftwCategory: ftwCategory as FtwCategory,
 					status,
 					action: existingNiks.has(normalizedNik) ? "UPDATE" : "BARU",
 				});
