@@ -29,7 +29,7 @@ import userLogo from "@/assets/user.png";
 export function Layout({ children }: { children: React.ReactNode }) {
 	const [location] = useLocation();
 	const [sidebarOpen, setSidebarOpen] = useState(false);
-	const { isAdmin, logout } = useAuth();
+	const { isAdmin, isAuthenticated, account, role, logout } = useAuth();
 	const { toast } = useToast();
 
 	const handleLogout = async () => {
@@ -37,7 +37,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
 			await logout();
 			toast({
 				title: "Logout berhasil",
-				description: "Anda telah keluar dari sesi Administrator.",
+				description: "Anda telah keluar dari sesi akun.",
 			});
 		} catch (error) {
 			toast({
@@ -389,10 +389,10 @@ ${sidebarOpen ? "translate-x-0" : "-translate-x-full"}
                 duration-200
               "
 						>
-							<div className="text-sm font-medium truncate">{isAdmin ? "Administrator" : "Viewer"}</div>
+							<div className="text-sm font-medium truncate">{isAuthenticated ? `${account?.nik} · ${role.toUpperCase()}` : "Viewer"}</div>
 
 							<div className="text-xs text-sidebar-foreground/60 truncate">
-								{isAdmin ? "Akses Admin" : "Akses baca saja"}
+								{isAdmin ? "Akses Admin HSE" : isAuthenticated ? (role === "pjo" ? "Akses pantau · Read-only" : role === "supervisor" ? "Akses Pengawas" : "Akses TE") : "Akses baca saja"}
 							</div>
 						</div>
 					</div>
@@ -543,13 +543,13 @@ ${sidebarOpen ? "translate-x-0" : "-translate-x-full"}
 						>
 							<Settings className="h-5 w-5" />
 						</Button>
-						{isAdmin ? (
+						{isAuthenticated ? (
 							<Button variant="outline" size="sm" onClick={() => void handleLogout()} className="gap-2">
 								<LogOut className="h-4 w-4" /><span className="hidden sm:inline">Logout</span>
 							</Button>
 						) : (
 							<Link href="/login" className="inline-flex h-9 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-md border border-input bg-background px-2.5 text-xs font-semibold shadow-sm transition-colors hover:bg-accent hover:text-accent-foreground sm:gap-2 sm:px-3 sm:text-sm">
-								<LogIn className="h-4 w-4" /><span>Login Admin</span>
+								<LogIn className="h-4 w-4" /><span>Login</span>
 							</Link>
 						)}
 					</div>
