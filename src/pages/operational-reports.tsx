@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "wouter";
+import { useAuth } from "@/auth/auth-context";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { CalendarDays, ClipboardCheck, LogOut, Plus, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -28,6 +29,7 @@ const today = new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Makassar"
 
 export default function OperationalReports() {
   const qc = useQueryClient();
+  const { logout: logoutSession } = useAuth();
   const [account, setAccount] = useState<Account | null>(null);
   const [checking, setChecking] = useState(true);
   const [tab, setTab] = useState<"p5m" | "ftw">("p5m");
@@ -84,7 +86,7 @@ export default function OperationalReports() {
   const selectedItems = schedule?.items ?? [];
 
   const logout = async () => {
-    await api("/auth/logout", { method: "POST" });
+    await logoutSession();
     setAccount(null); setActiveSchedule(""); setNotice("Anda telah logout.");
     qc.clear();
   };
