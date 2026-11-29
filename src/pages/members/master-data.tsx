@@ -28,7 +28,7 @@ import {
 
 type EmployeeStatus = "all" | "onsite" | "leave";
 type EmploymentFilter = "all" | "active" | "inactive";
-type EmployeeRole = "PJO" | "HSE" | "PENGAWAS" | "CREW";
+type EmployeeRole = "PJO" | "HSE" | "PENGAWAS" | "CREW" | "TE";
 
 const defaultTargets = {
 	PJO: {
@@ -77,6 +77,21 @@ const defaultTargets = {
 		targetOpkLototo: 1,
 	},
 	CREW: {
+		targetTta: 0,
+		targetHazard: 0,
+		targetInspeksi: 0,
+		targetObservasi: 0,
+		targetOpkKeberadaanPengawas: 0,
+		targetOpkFungsiPengawas: 0,
+		targetOpkPencahayaan: 0,
+		targetOpkP2h: 0,
+		targetOpkSeatbelt: 0,
+		targetOpkSimper: 0,
+		targetOpkRoster: 0,
+		targetOpkFatigue: 0,
+		targetOpkLototo: 0,
+	},
+	TE: {
 		targetTta: 0,
 		targetHazard: 0,
 		targetInspeksi: 0,
@@ -267,10 +282,10 @@ export default function MasterDataEmployees({
 			sheet.getCell(`E${row}`).dataValidation = {
 				type: "list",
 				allowBlank: false,
-				formulae: ['"PJO,HSE,PENGAWAS,CREW"'],
+				formulae: ['"PJO,HSE,PENGAWAS,CREW,TE"'],
 				showErrorMessage: true,
 				errorTitle: "Role tidak valid",
-				error: "Pilih PJO, HSE, PENGAWAS, atau CREW.",
+				error: "Pilih PJO, HSE, PENGAWAS, CREW, atau TE.",
 			};
 
 			sheet.getCell(`F${row}`).dataValidation = {
@@ -524,11 +539,11 @@ export default function MasterDataEmployees({
 					return;
 				}
 
-				if (!["PJO", "HSE", "PENGAWAS", "CREW"].includes(role)) {
+				if (!["PJO", "HSE", "PENGAWAS", "CREW", "TE"].includes(role)) {
 					errors.push({
 						row: rowNumber,
 						nik,
-						reason: "Role harus PJO, HSE, PENGAWAS, atau CREW.",
+						reason: "Role harus PJO, HSE, PENGAWAS, CREW, atau TE.",
 					});
 					return;
 				}
