@@ -2,67 +2,81 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState } 
 import type { ReactNode } from "react";
 import { customFetch } from "@/api-client/custom-fetch";
 
+export type AppRole = "admin" | "pjo" | "supervisor" | "te" | "viewer";
 type AuthState = {
-  role: "admin" | "viewer";
+  role: AppRole;
+  nik: string | null;
+  mustChangePassword: boolean;
   isAdmin: boolean;
+  isAuthenticated: boolean;
   loading: boolean;
   refresh: () => Promise<void>;
-  login: (password: string) => Promise<void>;
+  login: (nik: string, password: string) => Promise<void>;
+  changePassword: (currentPassword: string, newPassword: string) => Promise<void>;
   logout: () => Promise<void>;
 };
-
 const AuthContext = createContext<AuthState | null>(null);
+const roles: AppRole[] = ["admin", "pjo", "supervisor", "te", "viewer"];
 
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const [role, setRole] = useState<"admin" | "viewer">("viewer");
+  const [role, setRole] = useState<AppRole>("viewer");
+  const [nik, setNik] = useState<string | null>(null);
+  const [mustChangePassword, setMustChangePassword] = useState(false);
+  const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [loading, setLoading] = useState(true);
+
+  const applyAccount = useCallback((account?: { role?: string; nik?: string; mustChangePassword?: boolean }) => {
+    const nextRole = roles.includes(account?.role as AppRole) ? account!.role as AppRole : "viewer";
+    setRole(nextRole);
+    setNik(account?.nik ?? null);
+    setMustChangePassword(Boolean(account?.mustChangePassword));
+    setIsAuthenticated(Boolean(account));
+  }, []);
 
   const refresh = useCallback(async () => {
     try {
-      const result = await customFetch<{ authenticated?: boolean; role?: string }>(
-        "/api/auth/me",
-        { responseType: "json", credentials: "include" },
+      const result = await customFetch<{ authenticated?: boolean; account?: { role?: string; nik?: string; mustChangePassword?: boolean } }>(
+        "/api/auth/me", { responseType: "json", credentials: "include" },
       );
-      setRole(result.authenticated && result.role === "admin" ? "admin" : "viewer");
+      applyAccount(result.authenticated ? result.account : undefined);
     } catch {
-      // Auth unavailable or session expired: public pages remain accessible as Viewer.
-      setRole("viewer");
-    } finally {
-      setLoading(false);
-    }
-  }, []);
+      applyAccount(undefined);
+    } finally { setLoading(false); }
+  }, [applyAccount]);
 
   useEffect(() => { void refresh(); }, [refresh]);
 
-  const login = useCallback(async (password: string) => {
-    await customFetch<{ authenticated: boolean; role: string }>("/api/auth/login", {
-      method: "POST",
-      body: JSON.stringify({ password }),
-      responseType: "json",
-      credentials: "include",
+  const login = useCallback(async (nikValue: string, password: string) => {
+    const result = await customFetch<{ authenticated: boolean; account: { role: string; nik: string; mustChangePassword: boolean } }>(
+      "/api/auth/login", {
+        method: "POST", body: JSON.stringify({ nik: nikValue, password }),
+        responseType: "json", credentials: "include",
+      },
+    );
+    applyAccount(result.account);
+  }, [applyAccount]);
+
+  const changePassword = useCallback(async (currentPassword: string, newPassword: string) => {
+    await customFetch("/api/auth/change-password", {
+      method: "POST", body: JSON.stringify({ currentPassword, newPassword }),
+      responseType: "json", credentials: "include",
     });
-    await refresh();
-  }, [refresh]);
+    setMustChangePassword(false);
+  }, []);
 
   const logout = useCallback(async () => {
     try {
-      await customFetch("/api/auth/logout", {
-        method: "POST",
-        responseType: "json",
-        credentials: "include",
-      });
-    } finally {
-      setRole("viewer");
-    }
-  }, []);
+      await customFetch("/api/auth/logout", { method: "POST", responseType: "json", credentials: "include" });
+    } finally { applyAccount(undefined); }
+  }, [applyAccount]);
 
   const value = useMemo(() => ({
-    role, isAdmin: role === "admin", loading, refresh, login, logout,
-  }), [role, loading, refresh, login, logout]);
+    role, nik, mustChangePassword, isAdmin: role === "admin", isAuthenticated,
+    loading, refresh, login, changePassword, logout,
+  }), [role, nik, mustChangePassword, isAuthenticated, loading, refresh, login, changePassword, logout]);
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
-
 export function useAuth() {
   const context = useContext(AuthContext);
   if (!context) throw new Error("useAuth must be used inside AuthProvider");
