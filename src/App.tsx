@@ -1,4 +1,4 @@
-import { Switch, Route, Router as WouterRouter, Redirect } from "wouter";
+import { Switch, Route, Router as WouterRouter, Redirect, useLocation } from "wouter";
 import type { ComponentType } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
@@ -25,7 +25,7 @@ function AdminRoute({ component: Component }: { component: ComponentType }) {
 
 function Router() {
   const { mustChangePassword, loading } = useAuth();
-  const [location] = require("wouter").useLocation();
+  const [location] = useLocation();
   if (!loading && mustChangePassword && location !== "/login") return <Redirect to="/login" />;
   return (
     <Switch>
