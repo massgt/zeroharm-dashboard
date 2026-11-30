@@ -13,7 +13,7 @@ type Answer = { answerBoolean?: boolean; answerText?: string; answerNumber?: num
 type Submission = { id: string; nik: string; eventDate: string; shift: "DAY" | "NIGHT"; category: string; submittedAt: string; answers: Answer[] };
 
 export default function FTW() {
-  const { role, isAuthenticated, nik } = useAuth();
+  const { role, isAuthenticated } = useAuth();
   const { toast } = useToast();
   const [form, setForm] = useState<Questionnaire | null>(null);
   const [answers, setAnswers] = useState<Record<string, Answer>>({});
