@@ -33,9 +33,14 @@ export default function FTW() {
     }
     let active = true;
     setLoading(true);
-    customFetch<Questionnaire>("/api/ftw/questionnaire", { responseType: "json", credentials: "include" })
-      .then(data => { if (active) setForm(data); })
-      .catch(err => { if (active) setError(err instanceof Error ? err.message : "Gagal memuat formulir FTW."); })
+    Promise.all([
+      customFetch<Questionnaire>("/api/ftw/questionnaire", { responseType: "json", credentials: "include" }),
+      customFetch<Submission[]>("/api/ftw/history", { responseType: "json", credentials: "include" }),
+    ])
+      .then(([data, submissions]) => {
+        if (active) { setForm(data); setHistory(submissions); }
+      })
+      .catch(err => { if (active) setError(err instanceof Error ? err.message : "Gagal memuat data FTW."); })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
   }, [isAuthenticated, role, canUseFtw]);
