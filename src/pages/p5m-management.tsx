@@ -71,6 +71,86 @@ export default function P5MManagement() {
     } catch (e) { setError(e instanceof Error ? e.message : "Gagal mengarsipkan jadwal."); }
   }
 
+  async function downloadTemplate() {
+    const workbook = new ExcelJS.Workbook();
+    workbook.creator = "MINERGO VISI MAXIMA";
+    workbook.subject = "Template Import Jadwal P5M";
+    workbook.created = new Date();
+
+    const guide = workbook.addWorksheet("Petunjuk");
+    guide.mergeCells("A1:F1");
+    guide.getCell("A1").value = "PETUNJUK TEMPLATE IMPORT JADWAL P5M";
+    guide.getCell("A1").font = { bold: true, size: 15, color: { argb: "FFFFFFFF" } };
+    guide.getCell("A1").fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FF17365D" } };
+    guide.getRow(1).height = 28;
+    const instructions = [
+      ["Tujuan", "Template untuk menginput jadwal/tema Plan P5M melalui menu Management Data P5M."],
+      ["Sheet import", "Isi data pada sheet Jadwal P5M. Sheet Petunjuk hanya sebagai panduan."],
+      ["Kolom wajib", "Tanggal wajib di kolom C dan Judul Plan wajib di kolom D."],
+      ["Format tanggal", "Gunakan format tanggal Excel dd/mm/yyyy, contoh 01/12/2026."],
+      ["Satu tema per tanggal", "Satu tanggal menggunakan satu tema Plan yang berlaku untuk Shift 1 dan Shift 2."],
+      ["Mulai baris", "Header berada di baris 2 dan data dimulai dari baris 3. Jangan mengubah susunan kolom."],
+      ["Riwayat laporan", "Jadwal yang sudah memiliki laporan pelaksanaan akan dilewati saat import untuk menjaga riwayat."],
+    ];
+    instructions.forEach(([label, detail], index) => {
+      const row = guide.getRow(index + 3);
+      row.getCell(1).value = label;
+      row.getCell(1).font = { bold: true, color: { argb: "FF17365D" } };
+      row.getCell(2).value = detail;
+      row.getCell(2).alignment = { wrapText: true, vertical: "middle" };
+      guide.mergeCells(index + 3, 2, index + 3, 6);
+      row.height = 32;
+    });
+    guide.getColumn(1).width = 23;
+    for (let col = 2; col <= 6; col++) guide.getColumn(col).width = 19;
+    guide.views = [{ state: "frozen", ySplit: 2 }];
+
+    const sheet = workbook.addWorksheet("Jadwal P5M");
+    sheet.mergeCells("A1:E1");
+    sheet.getCell("A1").value = "JADWAL PLAN P5M";
+    sheet.getCell("A1").font = { bold: true, size: 15, color: { argb: "FFFFFFFF" } };
+    sheet.getCell("A1").fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FF17365D" } };
+    sheet.getCell("A1").alignment = { horizontal: "center", vertical: "middle" };
+    sheet.getRow(1).height = 28;
+    const headers = ["No.", "Periode", "Tanggal", "Judul Plan", "Keterangan"];
+    const header = sheet.getRow(2);
+    headers.forEach((value, index) => {
+      const cell = header.getCell(index + 1);
+      cell.value = value;
+      cell.font = { bold: true, color: { argb: "FFFFFFFF" } };
+      cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FF4472C4" } };
+      cell.alignment = { horizontal: "center", vertical: "middle", wrapText: true };
+    });
+    header.height = 24;
+    for (let rowNo = 3; rowNo <= 52; rowNo++) {
+      const row = sheet.getRow(rowNo);
+      row.getCell(1).value = rowNo - 2;
+      row.getCell(3).numFmt = "dd/mm/yyyy";
+      row.height = 22;
+      for (let col = 1; col <= 5; col++) {
+        row.getCell(col).alignment = { vertical: "middle", wrapText: true };
+        row.getCell(col).border = { bottom: { style: "hair", color: { argb: "FFD9E2F3" } } };
+      }
+    }
+    sheet.columns = [
+      { width: 8 }, { width: 18 }, { width: 18 }, { width: 48 }, { width: 32 },
+    ];
+    sheet.views = [{ state: "frozen", ySplit: 2, xSplit: 2 }];
+    sheet.autoFilter = { from: "A2", to: "E52" };
+
+    const buffer = await workbook.xlsx.writeBuffer();
+    const blob = new Blob([buffer], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = "Template_Import_Jadwal_P5M.xlsx";
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
+    toast({ title: "Template Excel berhasil dibuat", description: "Silakan isi sheet Jadwal P5M, lalu unggah kembali melalui Import Excel." });
+  }
+
   async function importExcel(file?: File) {
     if (!file) return;
     setImporting(true); setError("");
@@ -117,6 +197,9 @@ export default function P5MManagement() {
     <section className="rounded-lg border bg-card p-4 space-y-3">
       <div><h2 className="font-semibold">Import Jadwal dari Excel</h2><p className="text-sm text-muted-foreground">Gunakan file Jadwal Tema P5M dengan Tanggal di kolom C dan Judul Plan di kolom D.</p></div>
       <div className="flex flex-wrap items-center gap-3">
+        <Button type="button" variant="outline" onClick={() => void downloadTemplate()}>
+          Download Template Excel
+        </Button>
         <input ref={fileRef} type="file" accept=".xlsx,.xls" className="block max-w-full text-sm file:mr-3 file:rounded-md file:border file:bg-background file:px-3 file:py-2" onChange={e => void importExcel(e.target.files?.[0])}/>
         {importing && <span className="text-sm text-muted-foreground">Mengimpor jadwal...</span>}
       </div>
