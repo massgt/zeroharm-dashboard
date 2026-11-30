@@ -78,7 +78,7 @@ export default function P5M() {
       {detail && <form onSubmit={submit} className="space-y-4">
         <section className="rounded-lg border bg-card p-4 grid gap-3 sm:grid-cols-2">
           <div><label className="mb-1 block text-sm font-medium">Tanggal P5M</label><Input value={detail.scheduleDate} readOnly /></div>
-          <div><label className="mb-1 block text-sm font-medium">Shift</label><select className="h-10 w-full rounded-md border bg-background px-3 text-sm" value={shift} onChange={event => setShift(event.target.value as "DAY" | "NIGHT")}><option value="DAY">Day Shift</option><option value="NIGHT">Night Shift</option></select></div>
+          <div><label className="mb-1 block text-sm font-medium">Shift</label><select className="h-10 w-full rounded-md border bg-background px-3 text-sm" value={shift} onChange={event => setShift(event.target.value as "DAY" | "NIGHT")}><option value="DAY">Shift 1</option><option value="NIGHT">Shift 2</option></select></div>
         </section>
         {detail.items.map((item, index) => <section key={item.id} className="rounded-lg border bg-card p-4 space-y-3">
           <div>
@@ -109,7 +109,7 @@ export default function P5M() {
         {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
         <Button type="submit" className="w-full" disabled={submitting}>{submitting ? "Mengirim..." : "Kirim Laporan P5M"}</Button>
       </form>}
-      {detail?.submissions?.length ? <section className="space-y-2"><h2 className="font-semibold">Riwayat Laporan pada Jadwal Ini</h2><div className="rounded-lg border divide-y">{detail.submissions.map(submission => <div key={submission.id} className="p-3 text-sm"><div className="font-medium">{submission.shift === "DAY" ? "Day Shift" : "Night Shift"} · {new Date(submission.submittedAt).toLocaleString("id-ID")}</div><p className="text-xs text-muted-foreground mt-1">{submission.items.filter(item => item.isCompliant).length} sesuai · {submission.items.filter(item => !item.isCompliant).length} berbeda</p></div>)}</div></section> : null}
+      {detail?.submissions?.length ? <section className="space-y-2"><h2 className="font-semibold">Riwayat Laporan pada Jadwal Ini</h2><div className="rounded-lg border divide-y">{detail.submissions.map(submission => <div key={submission.id} className="p-3 text-sm"><div className="font-medium">{submission.shift === "DAY" ? "Shift 1" : "Shift 2"} · {new Date(submission.submittedAt).toLocaleString("id-ID")}</div><p className="text-xs text-muted-foreground mt-1">{submission.items.filter(item => item.isCompliant).length} sesuai · {submission.items.filter(item => !item.isCompliant).length} berbeda</p></div>)}</div></section> : null}
     </>}
   </main>;
 }
