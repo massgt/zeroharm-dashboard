@@ -10,9 +10,10 @@ type Option = { id: string; optionLabel: string; optionValue: string };
 type Question = { id: string; sequenceNo: number; questionText: string; answerType: "BOOLEAN" | "SINGLE_CHOICE" | "MULTIPLE_CHOICE" | "TEXT" | "NUMBER"; isRequired: boolean; helpText?: string | null; options: Option[] };
 type Questionnaire = { id: string; title: string; description?: string | null; category: string; questions: Question[] };
 type Answer = { answerBoolean?: boolean; answerText?: string; answerNumber?: number; selectedOptionIds?: string[] };
+type Submission = { id: string; nik: string; eventDate: string; shift: "DAY" | "NIGHT"; category: string; submittedAt: string; answers: Answer[] };
 
 export default function FTW() {
-  const { role, isAuthenticated } = useAuth();
+  const { role, isAuthenticated, nik } = useAuth();
   const { toast } = useToast();
   const [form, setForm] = useState<Questionnaire | null>(null);
   const [answers, setAnswers] = useState<Record<string, Answer>>({});
@@ -21,9 +22,12 @@ export default function FTW() {
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
+  const [history, setHistory] = useState<Submission[]>([]);
+  const canUseFtw = ["admin", "pjo", "supervisor", "worker"].includes(role);
+  const canMonitor = ["admin", "pjo", "supervisor"].includes(role);
 
   useEffect(() => {
-    if (!isAuthenticated || (role !== "te" && role !== "admin")) {
+    if (!isAuthenticated || !canUseFtw) {
       setLoading(false);
       return;
     }
@@ -34,7 +38,7 @@ export default function FTW() {
       .catch(err => { if (active) setError(err instanceof Error ? err.message : "Gagal memuat formulir FTW."); })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
-  }, [isAuthenticated, role]);
+  }, [isAuthenticated, role, canUseFtw]);
 
   const requiredCount = form?.questions.filter(q => q.isRequired).length ?? 0;
   const answeredCount = useMemo(() => form?.questions.filter(q => q.isRequired).filter(q => {
@@ -70,13 +74,15 @@ export default function FTW() {
       });
       toast({ title: "FTW berhasil dikirim", description: "Jawaban berhasil disimpan." });
       setAnswers({});
+      const updatedHistory = await customFetch<Submission[]>("/api/ftw/history", { responseType: "json", credentials: "include" });
+      setHistory(updatedHistory);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Gagal mengirim FTW.");
     } finally { setSubmitting(false); }
   }
 
   if (!isAuthenticated) return <div className="rounded-lg border p-6">Silakan login menggunakan NIK untuk mengisi FTW.</div>;
-  if (role !== "te" && role !== "admin") return <div className="rounded-lg border p-6">Akun Anda tidak memiliki akses untuk mengisi FTW.</div>;
+  if (!canUseFtw) return <div className="rounded-lg border p-6">Akun Anda tidak memiliki akses untuk FTW.</div>;
 
   return <div className="mx-auto max-w-3xl space-y-5">
     <div><h1 className="text-2xl font-bold">Fit to Work (FTW)</h1><p className="mt-1 text-sm text-muted-foreground">Lengkapi pemeriksaan kondisi kesiapan kerja sebelum memulai pekerjaan.</p></div>
