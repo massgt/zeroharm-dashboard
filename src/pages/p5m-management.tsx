@@ -171,17 +171,17 @@ export default function P5MManagement() {
           dateValue = [rawDate.getFullYear(), String(rawDate.getMonth() + 1).padStart(2, "0"), String(rawDate.getDate()).padStart(2, "0")].join("-");
         } else if (typeof rawDate === "string") {
           const value = rawDate.trim();
-          const dmy = value.match(/^(\\d{1,2})[\\/-](\\d{1,2})[\\/-](\\d{4})$/);
+          const dmy = value.match(/^(\d{1,2})[/-](\d{1,2})[/-](\d{4})$/);
           if (dmy) {
             dateValue = [dmy[3], dmy[2].padStart(2, "0"), dmy[1].padStart(2, "0")].join("-");
-          } else if (/^\\d{4}-\\d{2}-\\d{2}$/.test(value)) {
+          } else if (/^\d{4}-\d{2}-\d{2}$/.test(value)) {
             dateValue = value;
           }
         } else if (typeof rawDate === "number") {
           const parsed = new Date(Date.UTC(1899, 11, 30) + rawDate * 86400000);
           dateValue = [parsed.getUTCFullYear(), String(parsed.getUTCMonth() + 1).padStart(2, "0"), String(parsed.getUTCDate()).padStart(2, "0")].join("-");
         }
-        if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(dateValue)) throw new Error(`Baris ${rowNo}: Format tanggal tidak valid. Gunakan dd/mm/yyyy.`);
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(dateValue)) throw new Error(`Baris ${rowNo}: Format tanggal tidak valid. Gunakan dd/mm/yyyy.`);
         const title = typeof rawTitle === "string" ? rawTitle.trim() : String(rawTitle).trim();
         if (!title) throw new Error(`Baris ${rowNo}: Judul Plan tidak boleh kosong.`);
         rows.push({ scheduleDate: dateValue, title: "Jadwal P5M", notes: "", activityTitle: title });
