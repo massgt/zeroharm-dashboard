@@ -35,10 +35,16 @@ export default function P5MManagement() {
   useEffect(() => { load().catch(e => setError(e instanceof Error ? e.message : "Gagal memuat jadwal P5M.")).finally(() => setLoading(false)); }, []);
 
   function resetForm() { setForm(blank); setEditingId(""); setError(""); }
-  function editSchedule(schedule: Schedule) {
-    setEditingId(schedule.id);
-    setForm({ scheduleDate: schedule.scheduleDate, title: schedule.title, notes: schedule.notes ?? "", activityTitle: schedule.items?.[0]?.activityTitle ?? "" });
-    window.scrollTo({ top: 0, behavior: "smooth" });
+  async function editSchedule(schedule: Schedule) {
+    setError("");
+    try {
+      const detail = await customFetch<Schedule>("/api/p5m/schedules/" + schedule.id, { responseType: "json", credentials: "include" });
+      setEditingId(schedule.id);
+      setForm({ scheduleDate: detail.scheduleDate, title: detail.title, notes: detail.notes ?? "", activityTitle: detail.items?.[0]?.activityTitle ?? "" });
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Gagal memuat detail jadwal.");
+    }
   }
 
   async function save(event: React.FormEvent<HTMLFormElement>) {
