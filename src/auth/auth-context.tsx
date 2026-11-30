@@ -2,7 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState } 
 import type { ReactNode } from "react";
 import { customFetch } from "@/api-client/custom-fetch";
 
-export type AppRole = "admin" | "pjo" | "supervisor" | "te" | "viewer";
+export type AppRole = "admin" | "pjo" | "supervisor" | "worker" | "viewer";
 type AuthState = {
   role: AppRole;
   nik: string | null;
@@ -16,7 +16,7 @@ type AuthState = {
   logout: () => Promise<void>;
 };
 const AuthContext = createContext<AuthState | null>(null);
-const roles: AppRole[] = ["admin", "pjo", "supervisor", "te", "viewer"];
+const roles: AppRole[] = ["admin", "pjo", "supervisor", "worker", "viewer"];
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [role, setRole] = useState<AppRole>("viewer");
