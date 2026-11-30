@@ -51,7 +51,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
 		{ href: "/", icon: Activity, label: "Dashboard", section: "MONITORING" },
 		{ href: "/summary", icon: FileBarChart, label: "Summary SAP" },
 		{ href: "/safety-talk", icon: Activity, label: "Safety Talk", section: "SAFETY PROGRAM" },
-		...(role === "te" || isAdmin ? [{ href: "/ftw", icon: BookOpen, label: "Fit to Work (FTW)" }] : []),
+		...(["worker", "supervisor", "pjo"].includes(role) || isAdmin ? [{ href: "/ftw", icon: BookOpen, label: "Fit to Work (FTW)" }] : []),
 		{ href: "/sosialisasi", icon: BookOpen, label: "Sosialisasi IBPR & GR" },
 		{ href: "/safety-campaign", icon: Megaphone, label: "Safety Campaign" },
 		...(isAdmin ? [
@@ -388,10 +388,10 @@ ${sidebarOpen ? "translate-x-0" : "-translate-x-full"}
                 duration-200
               "
 						>
-							<div className="text-sm font-medium truncate">{isAdmin ? "Administrator" : role === "pjo" ? "PJO" : role === "supervisor" ? "Pengawas" : role === "te" ? "TE" : "Viewer"}</div>
+							<div className="text-sm font-medium truncate">{isAdmin ? "Administrator" : role === "pjo" ? "PJO" : role === "supervisor" ? "Pengawas" : role === "worker" ? "Crew" : "Viewer"}</div>
 
 							<div className="text-xs text-sidebar-foreground/60 truncate">
-								{isAdmin ? "Akses penuh" : role === "te" ? "Viewer · Isi FTW" : "Akses baca saja"}
+								{isAdmin ? "Akses penuh" : role === "worker" ? "Isi FTW · Riwayat sendiri" : ["pjo", "supervisor"].includes(role) ? "Monitoring · Isi P5M & FTW" : "Akses baca saja"}
 							</div>
 						</div>
 					</div>
