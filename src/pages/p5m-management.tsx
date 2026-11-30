@@ -157,28 +157,38 @@ export default function P5MManagement() {
     try {
       const workbook = new ExcelJS.Workbook();
       await workbook.xlsx.load(await file.arrayBuffer());
-      const sheet = workbook.worksheets[0];
-      if (!sheet) throw new Error("Sheet Excel tidak ditemukan.");
+      const sheet = workbook.getWorksheet("Jadwal P5M");
+      if (!sheet) throw new Error("Sheet 'Jadwal P5M' tidak ditemukan. Gunakan template resmi dari dashboard.");
       const rows: PlanRow[] = [];
       for (let rowNo = 3; rowNo <= sheet.rowCount; rowNo++) {
         const row = sheet.getRow(rowNo);
         const rawDate = row.getCell(3).value;
         const rawTitle = row.getCell(4).value;
-        if (!rawDate || !rawTitle) continue;
+        if (!rawDate && !rawTitle) continue;
+        if (!rawDate || !rawTitle) throw new Error(`Baris ${rowNo}: Tanggal dan Judul Plan wajib diisi bersamaan.`);
         let dateValue = "";
         if (rawDate instanceof Date) {
           dateValue = [rawDate.getFullYear(), String(rawDate.getMonth() + 1).padStart(2, "0"), String(rawDate.getDate()).padStart(2, "0")].join("-");
         } else if (typeof rawDate === "string") {
-          const parsed = new Date(rawDate);
-          if (!Number.isNaN(parsed.getTime())) dateValue = [parsed.getFullYear(), String(parsed.getMonth() + 1).padStart(2, "0"), String(parsed.getDate()).padStart(2, "0")].join("-");
+          const value = rawDate.trim();
+          const dmy = value.match(/^(\\d{1,2})[\\/-](\\d{1,2})[\\/-](\\d{4})$/);
+          if (dmy) {
+            dateValue = [dmy[3], dmy[2].padStart(2, "0"), dmy[1].padStart(2, "0")].join("-");
+          } else if (/^\\d{4}-\\d{2}-\\d{2}$/.test(value)) {
+            dateValue = value;
+          }
         } else if (typeof rawDate === "number") {
           const parsed = new Date(Date.UTC(1899, 11, 30) + rawDate * 86400000);
           dateValue = [parsed.getUTCFullYear(), String(parsed.getUTCMonth() + 1).padStart(2, "0"), String(parsed.getUTCDate()).padStart(2, "0")].join("-");
         }
-        const title = typeof rawTitle === "string" ? rawTitle.trim() : String(rawTitle);
-        if (dateValue && title) rows.push({ scheduleDate: dateValue, title: "Jadwal P5M", notes: "", activityTitle: title });
+        if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(dateValue)) throw new Error(`Baris ${rowNo}: Format tanggal tidak valid. Gunakan dd/mm/yyyy.`);
+        const title = typeof rawTitle === "string" ? rawTitle.trim() : String(rawTitle).trim();
+        if (!title) throw new Error(`Baris ${rowNo}: Judul Plan tidak boleh kosong.`);
+        rows.push({ scheduleDate: dateValue, title: "Jadwal P5M", notes: "", activityTitle: title });
       }
       if (!rows.length) throw new Error("Tidak ada data tanggal dan judul Plan pada kolom C dan D.");
+      const dates = rows.map(row => row.scheduleDate);
+      if (new Set(dates).size !== dates.length) throw new Error("Ada tanggal yang duplikat. Pastikan satu tanggal hanya muncul satu kali.");
       const result = await customFetch<{ total: number; created: number; updated: number; skipped: number }>("/api/p5m/schedules/import", {
         method: "POST", body: JSON.stringify({ schedules: rows }), responseType: "json", credentials: "include",
       });
@@ -200,7 +210,7 @@ export default function P5MManagement() {
         <Button type="button" variant="outline" onClick={() => void downloadTemplate()}>
           Download Template Excel
         </Button>
-        <input ref={fileRef} type="file" accept=".xlsx,.xls" className="block max-w-full text-sm file:mr-3 file:rounded-md file:border file:bg-background file:px-3 file:py-2" onChange={e => void importExcel(e.target.files?.[0])}/>
+        <input ref={fileRef} type="file" accept=".xlsx" className="block max-w-full text-sm file:mr-3 file:rounded-md file:border file:bg-background file:px-3 file:py-2" onChange={e => void importExcel(e.target.files?.[0])}/>
         {importing && <span className="text-sm text-muted-foreground">Mengimpor jadwal...</span>}
       </div>
       <p className="text-xs text-muted-foreground">Tanggal yang belum memiliki laporan dapat ditambahkan atau diperbarui. Jadwal yang sudah memiliki laporan akan dilewati agar riwayat tidak berubah.</p>
