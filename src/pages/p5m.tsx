@@ -35,7 +35,7 @@ export default function P5M() {
     if (!id) return;
     const result = await customFetch<ScheduleDetail>(`/api/p5m/schedules/${id}`, { responseType: "json", credentials: "include" });
     setDetail(result);
-    setItems(Object.fromEntries(result.items.map(item => [item.id, { scheduleItemId: item.id, isCompliant: true, actualTitle: "", notes: "" }])));
+    setItems(Object.fromEntries(result.items.map(item => [item.id, { scheduleItemId: item.id, isCompliant: true, actualTitle: item.activityTitle, notes: "" }])));
   }
 
   useEffect(() => {
@@ -81,13 +81,26 @@ export default function P5M() {
           <div><label className="mb-1 block text-sm font-medium">Shift</label><select className="h-10 w-full rounded-md border bg-background px-3 text-sm" value={shift} onChange={event => setShift(event.target.value as "DAY" | "NIGHT")}><option value="DAY">Day Shift</option><option value="NIGHT">Night Shift</option></select></div>
         </section>
         {detail.items.map((item, index) => <section key={item.id} className="rounded-lg border bg-card p-4 space-y-3">
-          <div><p className="font-medium">{index + 1}. {item.activityTitle}</p>{item.activityDetail && <p className="mt-1 text-sm text-muted-foreground">{item.activityDetail}</p>}{item.location && <p className="mt-1 text-xs text-muted-foreground">Lokasi: {item.location}</p>}</div>
-          <div className="flex flex-wrap gap-4 text-sm">
-            <label className="flex items-center gap-2"><input type="radio" name={item.id} checked={items[item.id]?.isCompliant === true} onChange={() => setItems(old => ({ ...old, [item.id]: { ...old[item.id], isCompliant: true, actualTitle: "" } }))}/> Sesuai jadwal</label>
-            <label className="flex items-center gap-2"><input type="radio" name={item.id} checked={items[item.id]?.isCompliant === false} onChange={() => setItems(old => ({ ...old, [item.id]: { ...old[item.id], isCompliant: false } }))}/> Tidak sesuai / berbeda</label>
+          <div>
+            <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Tema Plan</p>
+            <p className="font-medium">{index + 1}. {item.activityTitle}</p>
+            {item.activityDetail && <p className="mt-1 text-sm text-muted-foreground">{item.activityDetail}</p>}
+            {item.location && <p className="mt-1 text-xs text-muted-foreground">Lokasi: {item.location}</p>}
           </div>
-          {items[item.id]?.isCompliant === false && <Input placeholder="Aktivitas aktual (wajib jika tidak sesuai)" value={items[item.id]?.actualTitle ?? ""} onChange={event => setItems(old => ({ ...old, [item.id]: { ...old[item.id], actualTitle: event.target.value } }))} required/>}
-          <Input placeholder="Catatan (opsional)" value={items[item.id]?.notes ?? ""} onChange={event => setItems(old => ({ ...old, [item.id]: { ...old[item.id], notes: event.target.value } }))}/>
+          <div className="space-y-2">
+            <p className="text-sm font-medium">Status pelaksanaan tema</p>
+            <div className="flex flex-wrap gap-4 text-sm">
+              <label className="flex items-center gap-2"><input type="radio" name={item.id} checked={items[item.id]?.isCompliant === true} onChange={() => setItems(old => ({ ...old, [item.id]: { ...old[item.id], isCompliant: true, actualTitle: item.activityTitle } }))}/> Sesuai</label>
+              <label className="flex items-center gap-2"><input type="radio" name={item.id} checked={items[item.id]?.isCompliant === false} onChange={() => setItems(old => ({ ...old, [item.id]: { ...old[item.id], isCompliant: false, actualTitle: "" } }))}/> Tidak sesuai</label>
+            </div>
+          </div>
+          <div className="rounded-md bg-muted/40 p-3 space-y-1">
+            <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Tema Aktual</p>
+            {items[item.id]?.isCompliant === true
+              ? <p className="text-sm font-medium">{item.activityTitle}</p>
+              : <Input placeholder="Ketik tema aktual yang disampaikan pengawas" value={items[item.id]?.actualTitle ?? ""} onChange={event => setItems(old => ({ ...old, [item.id]: { ...old[item.id], actualTitle: event.target.value } }))} required/>}
+          </div>
+          <Input placeholder="Keterangan (opsional)" value={items[item.id]?.notes ?? ""} onChange={event => setItems(old => ({ ...old, [item.id]: { ...old[item.id], notes: event.target.value } }))}/>
         </section>)}
         <section className="rounded-lg border bg-card p-4 space-y-3">
           <Input value={lateReason} onChange={event => setLateReason(event.target.value)} placeholder="Alasan keterlambatan (wajib jika melaporkan tanggal sebelumnya)"/>
