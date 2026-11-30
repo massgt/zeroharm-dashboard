@@ -28,7 +28,7 @@ import {
 
 type EmployeeStatus = "all" | "onsite" | "leave";
 type EmploymentFilter = "all" | "active" | "inactive";
-type EmployeeRole = "PJO" | "HSE" | "PENGAWAS" | "CREW" | "TE";
+type EmployeeRole = "PJO" | "HSE" | "PENGAWAS" | "CREW";
 type FtwCategory = "GENERAL" | "DRIVER" | "NON_DRIVER";
 
 const defaultTargets = {
@@ -78,21 +78,6 @@ const defaultTargets = {
 		targetOpkLototo: 1,
 	},
 	CREW: {
-		targetTta: 0,
-		targetHazard: 0,
-		targetInspeksi: 0,
-		targetObservasi: 0,
-		targetOpkKeberadaanPengawas: 0,
-		targetOpkFungsiPengawas: 0,
-		targetOpkPencahayaan: 0,
-		targetOpkP2h: 0,
-		targetOpkSeatbelt: 0,
-		targetOpkSimper: 0,
-		targetOpkRoster: 0,
-		targetOpkFatigue: 0,
-		targetOpkLototo: 0,
-	},
-	TE: {
 		targetTta: 0,
 		targetHazard: 0,
 		targetInspeksi: 0,
@@ -285,10 +270,10 @@ export default function MasterDataEmployees({
 			sheet.getCell(`E${row}`).dataValidation = {
 				type: "list",
 				allowBlank: false,
-				formulae: ['"PJO,HSE,PENGAWAS,CREW,TE"'],
+				formulae: ['"PJO,HSE,PENGAWAS,CREW"'],
 				showErrorMessage: true,
 				errorTitle: "Role tidak valid",
-				error: "Pilih PJO, HSE, PENGAWAS, CREW, atau TE.",
+				error: "Pilih PJO, HSE, PENGAWAS, atau CREW.",
 			};
 
 			sheet.getCell(`F${row}`).dataValidation = {
@@ -322,7 +307,7 @@ export default function MasterDataEmployees({
 			["Nama", "Nama lengkap karyawan."],
 			["Departemen", "Departemen atau bagian karyawan."],
 			["Jabatan", "Jabatan resmi karyawan."],
-			["FTW Category", "Pilih GENERAL, DRIVER, atau NON_DRIVER. Untuk personel TE, pilih DRIVER atau NON_DRIVER sesuai fungsi pekerjaannya."],
+			["FTW Category", "Pilih GENERAL, DRIVER, atau NON_DRIVER sesuai fungsi pekerjaan personel."],
 			["Status", "Pilih ONSITE atau CUTI melalui dropdown."],
 			[
 				"Pengisian Data",
@@ -555,21 +540,17 @@ export default function MasterDataEmployees({
 					return;
 				}
 
-				if (!["PJO", "HSE", "PENGAWAS", "CREW", "TE"].includes(role)) {
+				if (!["PJO", "HSE", "PENGAWAS", "CREW"].includes(role)) {
 					errors.push({
 						row: rowNumber,
 						nik,
-						reason: "Role harus PJO, HSE, PENGAWAS, CREW, atau TE.",
+						reason: "Role harus PJO, HSE, PENGAWAS, atau CREW.",
 					});
 					return;
 				}
 
 				if (!["GENERAL", "DRIVER", "NON_DRIVER"].includes(ftwCategory)) {
 					errors.push({ row: rowNumber, nik, reason: "Kategori FTW harus GENERAL, DRIVER, atau NON_DRIVER." });
-					return;
-				}
-				if (role === "TE" && ftwCategory === "GENERAL") {
-					errors.push({ row: rowNumber, nik, reason: "Personel TE wajib memilih kategori DRIVER atau NON_DRIVER." });
 					return;
 				}
 
