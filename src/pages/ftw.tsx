@@ -6,10 +6,10 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useToast } from "@/hooks/use-toast";
 
-type Option = { id: string; optionLabel: string; optionValue: string; score: number; requiresNote: boolean };
-type Question = { id: string; sequenceNo: number; questionText: string; answerType: "BOOLEAN" | "SINGLE_CHOICE" | "MULTIPLE_CHOICE" | "TEXT" | "NUMBER"; isRequired: boolean; helpText?: string | null; description?: string | null; options: Option[] };
+type Option = { id: string; optionLabel: string; optionValue: string };
+type Question = { id: string; sequenceNo: number; questionText: string; answerType: "BOOLEAN" | "SINGLE_CHOICE" | "MULTIPLE_CHOICE" | "TEXT" | "NUMBER"; isRequired: boolean; helpText?: string | null; options: Option[] };
 type Questionnaire = { id: string; title: string; description?: string | null; category: string; questions: Question[] };
-type Answer = { answerBoolean?: boolean; answerText?: string; answerNumber?: number; selectedOptionIds?: string[]; note?: string };
+type Answer = { answerBoolean?: boolean; answerText?: string; answerNumber?: number; selectedOptionIds?: string[] };
 type Submission = { id: string; nik: string; eventDate: string; shift: "DAY" | "NIGHT"; category: string; submittedAt: string; answers: Answer[] };
 
 export default function FTW() {
@@ -103,12 +103,11 @@ export default function FTW() {
       </div>
       <form onSubmit={submit} className="space-y-4">
         {[...form.questions].sort((a,b) => a.sequenceNo-b.sequenceNo).map((q,index) => <section key={q.id} className="rounded-lg border bg-card p-4 space-y-3">
-          <div><p className="font-medium">{index+1}. {q.questionText} {q.isRequired && <span className="text-destructive">*</span>}</p>{q.description && <p className="mt-1 text-sm text-muted-foreground">{q.description}</p>}{q.helpText && <p className="mt-1 text-xs text-muted-foreground">{q.helpText}</p>}</div>
+          <div><p className="font-medium">{index+1}. {q.questionText} {q.isRequired && <span className="text-destructive">*</span>}</p>{q.helpText && <p className="mt-1 text-xs text-muted-foreground">{q.helpText}</p>}</div>
           {q.answerType === "BOOLEAN" && <div className="flex gap-4"><label className="flex items-center gap-2 text-sm"><input type="radio" name={q.id} checked={answers[q.id]?.answerBoolean === true} onChange={() => setAnswer(q,{answerBoolean:true})}/> Ya</label><label className="flex items-center gap-2 text-sm"><input type="radio" name={q.id} checked={answers[q.id]?.answerBoolean === false} onChange={() => setAnswer(q,{answerBoolean:false})}/> Tidak</label></div>}
           {q.answerType === "TEXT" && <Input value={answers[q.id]?.answerText ?? ""} onChange={e => setAnswer(q,{answerText:e.target.value})} required={q.isRequired}/>}
           {q.answerType === "NUMBER" && <Input type="number" value={answers[q.id]?.answerNumber ?? ""} onChange={e => setAnswer(q,{answerNumber:e.target.value === "" ? undefined : Number(e.target.value)})} required={q.isRequired}/>}
-          {(q.answerType === "SINGLE_CHOICE" || q.answerType === "MULTIPLE_CHOICE") && <div className="space-y-2">{q.options.map(option => <label key={option.id} className="flex items-center gap-2 text-sm"><input type={q.answerType === "SINGLE_CHOICE" ? "radio" : "checkbox"} name={q.id} checked={answers[q.id]?.selectedOptionIds?.includes(option.id) ?? false} onChange={e => { const selected = answers[q.id]?.selectedOptionIds ?? []; setAnswer(q,{...answers[q.id],selectedOptionIds:q.answerType === "SINGLE_CHOICE" ? [option.id] : e.target.checked ? [...selected,option.id] : selected.filter(id=>id!==option.id)}); }}/>{option.optionLabel}</label>)}</div>}
-          {q.options.some(option => answers[q.id]?.selectedOptionIds?.includes(option.id) && option.requiresNote) && <div className="space-y-1"><label className="text-xs font-medium text-muted-foreground">Catatan wajib untuk jawaban ini</label><textarea className="min-h-20 w-full rounded-md border bg-background p-3 text-sm" value={answers[q.id]?.note ?? ""} onChange={e=>setAnswer(q,{...answers[q.id],note:e.target.value})} placeholder="Jelaskan kondisi atau alasan..." required /></div>}
+          {(q.answerType === "SINGLE_CHOICE" || q.answerType === "MULTIPLE_CHOICE") && <div className="space-y-2">{q.options.map(option => <label key={option.id} className="flex items-center gap-2 text-sm"><input type={q.answerType === "SINGLE_CHOICE" ? "radio" : "checkbox"} name={q.id} checked={answers[q.id]?.selectedOptionIds?.includes(option.id) ?? false} onChange={e => { const selected = answers[q.id]?.selectedOptionIds ?? []; setAnswer(q,{selectedOptionIds:q.answerType === "SINGLE_CHOICE" ? [option.id] : e.target.checked ? [...selected,option.id] : selected.filter(id=>id!==option.id)}); }}/>{option.optionLabel}</label>)}</div>}
         </section>)}
         {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
         <Button type="submit" disabled={submitting || answeredCount !== requiredCount} className="w-full">{submitting ? "Mengirim..." : "Kirim FTW"}</Button>
