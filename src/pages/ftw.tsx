@@ -25,7 +25,8 @@ export default function FTW() {
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
-  const [history, setHistory] = useState<Submission[]>([]);\n  const [submittedSummary, setSubmittedSummary] = useState<Submission | null>(null);
+  const [history, setHistory] = useState<Submission[]>([]);
+  const [submittedSummary, setSubmittedSummary] = useState<Submission | null>(null);
   const canUseFtw = ["admin", "pjo", "supervisor", "worker"].includes(role);
   const canMonitor = ["admin", "pjo", "supervisor"].includes(role);
 
