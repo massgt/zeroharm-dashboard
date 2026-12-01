@@ -5,7 +5,8 @@ import { Button } from "@/components/ui/button";
 import { Eye, X } from "lucide-react";
 
 type ReportItem = { id: string; scheduleItemId: string; planTitle: string; isCompliant: boolean; actualTitle?: string | null; notes?: string | null };
-type ReportsResponse = { data: Report[]; total: number; page: number; pageSize: number; totalPages: number; summary: { totalItems: number; compliant: number; nonCompliant: number } };\ntype Report = {
+type ReportsResponse = { data: Report[]; total: number; page: number; pageSize: number; totalPages: number; summary: { totalItems: number; compliant: number; nonCompliant: number } };
+type Report = {
   id: string; scheduleId: string; scheduleDate: string; scheduleTitle: string; shift: string;
   submittedAt: string; lateReason?: string | null; generalNotes?: string | null;
   nik?: string | null; supervisorName: string; items: ReportItem[];
@@ -19,7 +20,12 @@ const today = () => {
 
 export default function P5MMonitoring() {
   const { role, isAuthenticated } = useAuth();
-  const [reports, setReports] = useState<Report[]>([]);\n  const [totalReports, setTotalReports] = useState(0);\n  const [totalPages, setTotalPages] = useState(0);\n  const [summary, setSummary] = useState({ totalItems: 0, compliant: 0, nonCompliant: 0 });\n  const [page, setPage] = useState(1);\n  const pageSize = 10;
+  const [reports, setReports] = useState<Report[]>([]);
+  const [totalReports, setTotalReports] = useState(0);
+  const [totalPages, setTotalPages] = useState(0);
+  const [summary, setSummary] = useState({ totalItems: 0, compliant: 0, nonCompliant: 0 });
+  const [page, setPage] = useState(1);
+  const pageSize = 10;
   const [from, setFrom] = useState(today());
   const [to, setTo] = useState(today());
   const [shift, setShift] = useState("ALL");
@@ -33,7 +39,8 @@ export default function P5MMonitoring() {
     try {
       const params = new URLSearchParams({ from, to });
       if (shift !== "ALL") params.set("shift", shift);
-      if (nik !== "ALL") params.set("nik", nik);\n      params.set("page", String(page)); params.set("pageSize", String(pageSize));
+      if (nik !== "ALL") params.set("nik", nik);
+      params.set("page", String(page)); params.set("pageSize", String(pageSize));
       const result = await customFetch<Report[]>(`/api/p5m/reports?${params.toString()}`, { responseType: "json", credentials: "include" });
       setReports(result);
     } catch (e) { setError(e instanceof Error ? e.message : "Gagal memuat monitoring P5M."); }
