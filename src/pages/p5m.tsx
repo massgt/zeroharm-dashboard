@@ -4,46 +4,56 @@ import { useAuth } from "@/auth/auth-context";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useToast } from "@/hooks/use-toast";
+import { Eye, X } from "lucide-react";
 
 type ScheduleItem = { id: string; sequenceNo: number; activityTitle: string; activityDetail?: string | null; location?: string | null };
 type Schedule = { id: string; scheduleDate: string; title: string; notes?: string | null; status: string; items?: ScheduleItem[] };
-type ScheduleDetail = Schedule & { items: ScheduleItem[]; submissions: Array<{ id: string; shift: string; submittedAt: string; supervisorUserId: string; items: Array<{ scheduleItemId: string; isCompliant: boolean; actualTitle?: string | null; notes?: string | null }> }> };
+type ScheduleDetail = Schedule & { items: ScheduleItem[] };
 type ReportItem = { scheduleItemId: string; isCompliant: boolean; actualTitle: string; notes: string };
+type HistoryReport = {
+  id: string; scheduleDate: string; shift: string; submittedAt: string; lateReason?: string | null;
+  generalNotes?: string | null; nik?: string | null; supervisorName: string; items: Array<{
+    id: string; planTitle: string; isCompliant: boolean; actualTitle?: string | null; notes?: string | null;
+  }>; compliantCount: number; nonCompliantCount: number;
+};
+const localToday = () => { const d=new Date(); return [d.getFullYear(),String(d.getMonth()+1).padStart(2,"0"),String(d.getDate()).padStart(2,"0")].join("-"); };
 
 export default function P5M() {
   const { role, isAuthenticated } = useAuth();
   const { toast } = useToast();
   const canReport = ["admin", "pjo", "supervisor"].includes(role);
-  const [schedules, setSchedules] = useState<Schedule[]>([]);
-  const [selectedId, setSelectedId] = useState("");
+  const [date, setDate] = useState(localToday());
   const [detail, setDetail] = useState<ScheduleDetail | null>(null);
   const [shift, setShift] = useState<"DAY" | "NIGHT">("DAY");
   const [lateReason, setLateReason] = useState("");
   const [notes, setNotes] = useState("");
   const [items, setItems] = useState<Record<string, ReportItem>>({});
+  const [history, setHistory] = useState<HistoryReport[]>([]);
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
+  const [selectedHistory, setSelectedHistory] = useState<HistoryReport | null>(null);
 
-  async function loadSchedules() {
-    const result = await customFetch<Schedule[]>("/api/p5m/schedules", { responseType: "json", credentials: "include" });
-    setSchedules(result);
-    if (!selectedId && result[0]) setSelectedId(result[0].id);
-  }
-
-  async function loadDetail(id: string) {
-    if (!id) return;
-    const result = await customFetch<ScheduleDetail>(`/api/p5m/schedules/${id}`, { responseType: "json", credentials: "include" });
-    setDetail(result);
-    setItems(Object.fromEntries(result.items.map(item => [item.id, { scheduleItemId: item.id, isCompliant: true, actualTitle: item.activityTitle, notes: "" }])));
+  async function loadForDate(selectedDate: string) {
+    setLoading(true); setError(""); setDetail(null);
+    try {
+      const schedules = await customFetch<Schedule[]>(`/api/p5m/schedules?from=${selectedDate}&to=${selectedDate}`, { responseType: "json", credentials: "include" });
+      const schedule = schedules.find(row => row.scheduleDate === selectedDate && row.status === "published");
+      if (schedule) {
+        const result = await customFetch<ScheduleDetail>(`/api/p5m/schedules/${schedule.id}`, { responseType: "json", credentials: "include" });
+        setDetail(result);
+        setItems(Object.fromEntries(result.items.map(item => [item.id, { scheduleItemId: item.id, isCompliant: true, actualTitle: item.activityTitle, notes: "" }])));
+      }
+      const reports = await customFetch<HistoryReport[]>(`/api/p5m/reports?from=${selectedDate}&to=${selectedDate}`, { responseType: "json", credentials: "include" });
+      setHistory(reports);
+    } catch (err) { setError(err instanceof Error ? err.message : "Gagal memuat data P5M."); }
+    finally { setLoading(false); }
   }
 
   useEffect(() => {
-    if (!isAuthenticated || !["admin", "pjo", "supervisor"].includes(role)) { setLoading(false); return; }
-    loadSchedules().catch(err => setError(err instanceof Error ? err.message : "Gagal memuat jadwal P5M.")).finally(() => setLoading(false));
-  }, [isAuthenticated, role]);
-
-  useEffect(() => { if (selectedId) loadDetail(selectedId).catch(err => setError(err instanceof Error ? err.message : "Gagal memuat detail P5M.")); }, [selectedId]);
+    if (!isAuthenticated || !canReport) { setLoading(false); return; }
+    void loadForDate(date);
+  }, [isAuthenticated, role, date]);
 
   async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -56,60 +66,40 @@ export default function P5M() {
         responseType: "json", credentials: "include",
       });
       toast({ title: "Laporan P5M berhasil dikirim" });
-      await loadDetail(detail.id);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Gagal mengirim laporan P5M.");
-    } finally { setSubmitting(false); }
+      await loadForDate(date);
+    } catch (err) { setError(err instanceof Error ? err.message : "Gagal mengirim laporan P5M."); }
+    finally { setSubmitting(false); }
   }
 
   if (!isAuthenticated) return <div className="rounded-lg border p-6">Silakan login untuk mengakses P5M.</div>;
   if (!canReport) return <div className="rounded-lg border p-6">Akun Anda tidak memiliki akses P5M.</div>;
 
   return <main className="mx-auto max-w-4xl space-y-5">
-    <header><h1 className="text-2xl font-bold">Pelaporan P5M</h1><p className="mt-1 text-sm text-muted-foreground">Pilih jadwal dan lengkapi laporan pelaksanaan P5M sesuai shift.</p></header>
-    {loading ? <p className="text-sm text-muted-foreground">Memuat jadwal...</p> : schedules.length === 0 ? <div className="rounded-lg border p-5 text-sm text-muted-foreground">Belum ada jadwal P5M yang dipublikasikan.</div> : <>
-      <section className="rounded-lg border bg-card p-4 space-y-3">
-        <label className="block text-sm font-medium">Jadwal P5M</label>
-        <select className="h-10 w-full rounded-md border bg-background px-3 text-sm" value={selectedId} onChange={event => setSelectedId(event.target.value)}>
-          {schedules.map(schedule => <option key={schedule.id} value={schedule.id}>{schedule.scheduleDate} — {schedule.title}</option>)}
-        </select>
-        {detail?.notes && <p className="text-sm text-muted-foreground">{detail.notes}</p>}
-      </section>
-      {detail && <form onSubmit={submit} className="space-y-4">
-        <section className="rounded-lg border bg-card p-4 grid gap-3 sm:grid-cols-2">
-          <div><label className="mb-1 block text-sm font-medium">Tanggal P5M</label><Input value={detail.scheduleDate} readOnly /></div>
-          <div><label className="mb-1 block text-sm font-medium">Shift</label><select className="h-10 w-full rounded-md border bg-background px-3 text-sm" value={shift} onChange={event => setShift(event.target.value as "DAY" | "NIGHT")}><option value="DAY">Shift 1</option><option value="NIGHT">Shift 2</option></select></div>
-        </section>
-        {detail.items.map((item, index) => <section key={item.id} className="rounded-lg border bg-card p-4 space-y-3">
-          <div>
-            <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Tema Plan</p>
-            <p className="font-medium">{index + 1}. {item.activityTitle}</p>
-            {item.activityDetail && <p className="mt-1 text-sm text-muted-foreground">{item.activityDetail}</p>}
-            {item.location && <p className="mt-1 text-xs text-muted-foreground">Lokasi: {item.location}</p>}
-          </div>
-          <div className="space-y-2">
-            <p className="text-sm font-medium">Status pelaksanaan tema</p>
-            <div className="flex flex-wrap gap-4 text-sm">
-              <label className="flex items-center gap-2"><input type="radio" name={item.id} checked={items[item.id]?.isCompliant === true} onChange={() => setItems(old => ({ ...old, [item.id]: { ...old[item.id], isCompliant: true, actualTitle: item.activityTitle } }))}/> Sesuai</label>
-              <label className="flex items-center gap-2"><input type="radio" name={item.id} checked={items[item.id]?.isCompliant === false} onChange={() => setItems(old => ({ ...old, [item.id]: { ...old[item.id], isCompliant: false, actualTitle: "" } }))}/> Tidak sesuai</label>
-            </div>
-          </div>
-          <div className="rounded-md bg-muted/40 p-3 space-y-1">
-            <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Tema Aktual</p>
-            {items[item.id]?.isCompliant === true
-              ? <p className="text-sm font-medium">{item.activityTitle}</p>
-              : <Input placeholder="Ketik tema aktual yang disampaikan pengawas" value={items[item.id]?.actualTitle ?? ""} onChange={event => setItems(old => ({ ...old, [item.id]: { ...old[item.id], actualTitle: event.target.value } }))} required/>}
-          </div>
-          <Input placeholder="Keterangan (opsional)" value={items[item.id]?.notes ?? ""} onChange={event => setItems(old => ({ ...old, [item.id]: { ...old[item.id], notes: event.target.value } }))}/>
+    <header><h1 className="text-2xl font-bold">Pelaporan P5M</h1><p className="mt-1 text-sm text-muted-foreground">Pilih tanggal aktual dan shift, lalu lengkapi laporan pelaksanaan P5M.</p></header>
+    <section className="grid gap-3 rounded-lg border bg-card p-4 sm:grid-cols-2">
+      <div><label className="mb-1 block text-sm font-medium">Tanggal P5M</label><Input type="date" value={date} onChange={e=>setDate(e.target.value)}/><p className="mt-1 text-xs text-muted-foreground">Default mengikuti tanggal hari ini.</p></div>
+      <div><label className="mb-1 block text-sm font-medium">Shift</label><select className="h-10 w-full rounded-md border bg-background px-3 text-sm" value={shift} onChange={e=>setShift(e.target.value as "DAY"|"NIGHT")}><option value="DAY">Shift 1</option><option value="NIGHT">Shift 2</option></select></div>
+    </section>
+    {loading ? <p className="text-sm text-muted-foreground">Memuat jadwal dan riwayat...</p> : !detail ? <div className="rounded-lg border p-5 text-sm text-muted-foreground">Belum ada jadwal P5M yang dipublikasikan untuk tanggal {date}.</div> : <>
+      {detail.notes && <p className="text-sm text-muted-foreground">{detail.notes}</p>}
+      <form onSubmit={submit} className="space-y-4">
+        {detail.items.map((item,index)=><section key={item.id} className="space-y-3 rounded-lg border bg-card p-4">
+          <div><p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Tema Plan</p><p className="font-medium">{index+1}. {item.activityTitle}</p>{item.activityDetail&&<p className="mt-1 text-sm text-muted-foreground">{item.activityDetail}</p>}</div>
+          <div className="space-y-2"><p className="text-sm font-medium">Status pelaksanaan tema</p><div className="flex flex-wrap gap-4 text-sm">
+            <label className="flex items-center gap-2"><input type="radio" name={item.id} checked={items[item.id]?.isCompliant===true} onChange={()=>setItems(old=>({...old,[item.id]:{...old[item.id],isCompliant:true,actualTitle:item.activityTitle}}))}/>Sesuai</label>
+            <label className="flex items-center gap-2"><input type="radio" name={item.id} checked={items[item.id]?.isCompliant===false} onChange={()=>setItems(old=>({...old,[item.id]:{...old[item.id],isCompliant:false,actualTitle:""}}))}/>Tidak sesuai</label>
+          </div></div>
+          <div className="rounded-md bg-muted/40 p-3 space-y-1"><p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Tema Aktual</p>{items[item.id]?.isCompliant===true?<p className="text-sm font-medium">{item.activityTitle}</p>:<Input placeholder="Ketik tema aktual yang disampaikan" value={items[item.id]?.actualTitle??""} onChange={e=>setItems(old=>({...old,[item.id]:{...old[item.id],actualTitle:e.target.value}}))} required/>}</div>
+          <Input placeholder="Keterangan (opsional)" value={items[item.id]?.notes??""} onChange={e=>setItems(old=>({...old,[item.id]:{...old[item.id],notes:e.target.value}}))}/>
         </section>)}
-        <section className="rounded-lg border bg-card p-4 space-y-3">
-          <Input value={lateReason} onChange={event => setLateReason(event.target.value)} placeholder="Alasan keterlambatan (wajib jika melaporkan tanggal sebelumnya)"/>
-          <Input value={notes} onChange={event => setNotes(event.target.value)} placeholder="Catatan umum (opsional)"/>
-        </section>
-        {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
-        <Button type="submit" className="w-full" disabled={submitting}>{submitting ? "Mengirim..." : "Kirim Laporan P5M"}</Button>
-      </form>}
-      {detail?.submissions?.length ? <section className="space-y-2"><h2 className="font-semibold">Riwayat Laporan pada Jadwal Ini</h2><div className="rounded-lg border divide-y">{detail.submissions.map(submission => <div key={submission.id} className="p-3 text-sm"><div className="font-medium">{submission.shift === "DAY" ? "Shift 1" : "Shift 2"} · {new Date(submission.submittedAt).toLocaleString("id-ID")}</div><p className="text-xs text-muted-foreground mt-1">{submission.items.filter(item => item.isCompliant).length} sesuai · {submission.items.filter(item => !item.isCompliant).length} berbeda</p></div>)}</div></section> : null}
+        <section className="space-y-3 rounded-lg border bg-card p-4"><Input value={lateReason} onChange={e=>setLateReason(e.target.value)} placeholder="Alasan keterlambatan (wajib jika melaporkan tanggal sebelumnya)"/><Input value={notes} onChange={e=>setNotes(e.target.value)} placeholder="Catatan umum (opsional)"/></section>
+        {error&&<p role="alert" className="text-sm text-destructive">{error}</p>}
+        <Button type="submit" className="w-full" disabled={submitting}>{submitting?"Mengirim...":"Kirim Laporan P5M"}</Button>
+      </form>
     </>}
+    <section className="space-y-2"><div className="flex items-center justify-between"><h2 className="font-semibold">Riwayat Laporan Saya</h2><span className="text-xs text-muted-foreground">{history.length} laporan</span></div>
+      <div className="overflow-x-auto rounded-lg border"><table className="w-full min-w-[680px] text-sm"><thead className="bg-muted/50"><tr>{["Tanggal & Shift","NIK Pengawas","Nama Pengawas","Sesuai","Tidak sesuai","Detail"].map(x=><th key={x} className="px-3 py-3 text-left">{x}</th>)}</tr></thead><tbody>{history.map(r=><tr key={r.id} className="border-t"><td className="px-3 py-3">{r.scheduleDate} · {r.shift==="DAY"?"Shift 1":"Shift 2"}</td><td className="px-3 py-3">{r.nik??"-"}</td><td className="px-3 py-3">{r.supervisorName}</td><td className="px-3 py-3 text-emerald-700">{r.compliantCount}</td><td className="px-3 py-3 text-red-600">{r.nonCompliantCount}</td><td className="px-3 py-3"><Button size="icon" variant="outline" aria-label="Lihat detail" onClick={()=>setSelectedHistory(r)}><Eye className="h-4 w-4"/></Button></td></tr>)}{!history.length&&<tr><td colSpan={6} className="px-3 py-6 text-center text-muted-foreground">Belum ada riwayat laporan untuk tanggal ini.</td></tr>}</tbody></table></div>
+    </section>
+    {selectedHistory&&<div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/50 p-4" onMouseDown={e=>{if(e.target===e.currentTarget)setSelectedHistory(null);}}><section role="dialog" aria-modal="true" className="max-h-[90vh] w-full max-w-xl overflow-y-auto rounded-xl bg-background shadow-xl"><div className="flex items-center justify-between border-b p-4"><div><h2 className="font-semibold">Detail Riwayat P5M</h2><p className="text-xs text-muted-foreground">{selectedHistory.scheduleDate} · {selectedHistory.shift==="DAY"?"Shift 1":"Shift 2"}</p></div><Button variant="ghost" size="icon" onClick={()=>setSelectedHistory(null)}><X className="h-4 w-4"/></Button></div><div className="space-y-4 p-4"><div className="grid gap-2 sm:grid-cols-2"><p className="text-sm">NIK: <b>{selectedHistory.nik??"-"}</b></p><p className="text-sm">Nama: <b>{selectedHistory.supervisorName}</b></p><p className="text-sm">Waktu: <b>{new Date(selectedHistory.submittedAt).toLocaleString("id-ID")}</b></p></div>{selectedHistory.items.map((it,i)=><div key={it.id} className="rounded-lg border p-3 text-sm space-y-1"><b>{i+1}. {it.planTitle}</b><p>Status: {it.isCompliant?"Sesuai":"Tidak sesuai"}</p><p>Tema aktual: {it.actualTitle||it.planTitle||"-"}</p><p>Keterangan: {it.notes||"-"}</p></div>)}<p className="text-sm">Alasan keterlambatan: {selectedHistory.lateReason||"-"}</p><p className="text-sm">Catatan umum: {selectedHistory.generalNotes||"-"}</p></div><div className="border-t p-4 text-right"><Button onClick={()=>setSelectedHistory(null)}>Tutup</Button></div></section></div>}
   </main>;
 }
