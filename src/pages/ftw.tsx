@@ -14,6 +14,7 @@ type Submission = { id: string; nik: string; eventDate: string; shift: "DAY" | "
 const statusLabel = (status: string) => status === "AMAN_BEKERJA" ? "Aman Bekerja" : status === "PENGAWASAN_PRIBADI" ? "Di Bawah Pengawasan Pribadi" : status === "PENGAWASAN_PENGAWAS" ? "Di Bawah Pengawasan Pengawas" : "Tidak Dapat Bekerja";
 const formatDate = (value: string) => { const [y,m,d] = value.slice(0,10).split("-").map(Number); return new Date(y,m-1,d).toLocaleDateString("id-ID",{day:"2-digit",month:"long",year:"numeric"}); };
 const statusTone = (status: string) => status === "AMAN_BEKERJA" ? "border-emerald-200 bg-emerald-50 text-emerald-800" : status === "PENGAWASAN_PRIBADI" ? "border-amber-200 bg-amber-50 text-amber-800" : status === "PENGAWASAN_PENGAWAS" ? "border-orange-200 bg-orange-50 text-orange-800" : "border-rose-200 bg-rose-50 text-rose-800";
+const statusCardTone = (status: string) => status === "AMAN_BEKERJA" ? { card: "border-emerald-200 bg-emerald-50", icon: "bg-emerald-100 text-emerald-700", heading: "text-emerald-900", body: "text-emerald-800", detail: "border-emerald-200" } : status === "PENGAWASAN_PRIBADI" ? { card: "border-amber-200 bg-amber-50", icon: "bg-amber-100 text-amber-700", heading: "text-amber-900", body: "text-amber-800", detail: "border-amber-200" } : status === "PENGAWASAN_PENGAWAS" ? { card: "border-orange-200 bg-orange-50", icon: "bg-orange-100 text-orange-700", heading: "text-orange-900", body: "text-orange-800", detail: "border-orange-200" } : { card: "border-rose-200 bg-rose-50", icon: "bg-rose-100 text-rose-700", heading: "text-rose-900", body: "text-rose-800", detail: "border-rose-200" };
 
 export default function FTW() {
   const { role, nik, isAuthenticated } = useAuth();
@@ -110,11 +111,11 @@ export default function FTW() {
         <div className="flex items-center justify-between gap-3"><p className="text-xs text-slate-600">Kategori: General · Terjawab: {answeredCount}/{requiredCount} pertanyaan wajib</p><span className="rounded-full bg-sky-100 px-3 py-1 text-xs font-semibold text-sky-800">Wajib diisi</span></div>
       </div>
       {alreadySubmitted ? (
-        <section className="rounded-xl border border-emerald-200 bg-emerald-50 p-6 shadow-sm">
-          <div className="flex items-start gap-3"><div className="rounded-full bg-emerald-100 p-2 text-emerald-700">✓</div><div>
-            <h2 className="text-lg font-bold text-emerald-900">FTW sudah diisi untuk shift ini</h2>
-            <p className="mt-1 text-sm text-emerald-800">Kamu sudah mengirim pemeriksaan pada {formatDate(alreadySubmitted.eventDate)} untuk {alreadySubmitted.shift === "DAY" ? "Day Shift" : "Night Shift"}. Pengisian FTW hanya dapat dilakukan satu kali dalam satu shift.</p>
-            <div className="mt-4 rounded-lg border border-emerald-200 bg-white p-4"><p className="text-xs text-slate-500">Status pemeriksaan</p><p className="mt-1 font-semibold text-slate-900">{statusLabel(alreadySubmitted.fatigueStatus)}</p><p className="mt-1 text-sm text-slate-600">Total skor: {alreadySubmitted.totalScore}</p></div>
+        <section className={`rounded-xl border p-6 shadow-sm ${statusCardTone(alreadySubmitted.fatigueStatus).card}`}>
+          <div className="flex items-start gap-3"><div className={`rounded-full p-2 ${statusCardTone(alreadySubmitted.fatigueStatus).icon}`}>{alreadySubmitted.fatigueStatus === "AMAN_BEKERJA" ? "✓" : "!"}</div><div>
+            <h2 className={`text-lg font-bold ${statusCardTone(alreadySubmitted.fatigueStatus).heading}`}>FTW sudah diisi untuk shift ini</h2>
+            <p className={`mt-1 text-sm ${statusCardTone(alreadySubmitted.fatigueStatus).body}`}>Kamu sudah mengirim pemeriksaan pada {formatDate(alreadySubmitted.eventDate)} untuk {alreadySubmitted.shift === "DAY" ? "Day Shift" : "Night Shift"}. Pengisian FTW hanya dapat dilakukan satu kali dalam satu shift.</p>
+            <div className={`mt-4 rounded-lg border bg-white p-4 ${statusCardTone(alreadySubmitted.fatigueStatus).detail}`}><p className="text-xs text-slate-500">Status pemeriksaan</p><p className={`mt-1 font-semibold ${statusCardTone(alreadySubmitted.fatigueStatus).heading}`}>{statusLabel(alreadySubmitted.fatigueStatus)}</p><p className="mt-1 text-sm text-slate-600">Total skor: {alreadySubmitted.totalScore}</p></div>
           </div></div>
         </section>
       ) : (
