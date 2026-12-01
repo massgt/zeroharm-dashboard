@@ -16,7 +16,7 @@ const formatDate = (value: string) => { const [y,m,d] = value.slice(0,10).split(
 const statusTone = (status: string) => status === "AMAN_BEKERJA" ? "border-emerald-200 bg-emerald-50 text-emerald-800" : status === "PENGAWASAN_PRIBADI" ? "border-amber-200 bg-amber-50 text-amber-800" : status === "PENGAWASAN_PENGAWAS" ? "border-orange-200 bg-orange-50 text-orange-800" : "border-rose-200 bg-rose-50 text-rose-800";
 
 export default function FTW() {
-  const { role, isAuthenticated } = useAuth();
+  const { role, nik, isAuthenticated } = useAuth();
   const { toast } = useToast();
   const [form, setForm] = useState<Questionnaire | null>(null);
   const [answers, setAnswers] = useState<Record<string, Answer>>({});
@@ -48,7 +48,7 @@ export default function FTW() {
     return () => { active = false; };
   }, [isAuthenticated, role, canUseFtw]);
 
-  const alreadySubmitted = history.find(item => item.eventDate === eventDate && item.shift === shift);
+  const alreadySubmitted = history.find(item => item.nik === nik && item.eventDate === eventDate && item.shift === shift);
   const requiredCount = form?.questions.filter(q => q.isRequired).length ?? 0;
   const answeredCount = useMemo(() => form?.questions.filter(q => q.isRequired).filter(q => {
     const a = answers[q.id];
