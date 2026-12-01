@@ -64,6 +64,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
 			{ href: "/upload", icon: Upload, label: "Upload Data", section: "DATA MANAGEMENT" },
 			{ href: "/members", icon: Users, label: "Kelola Anggota" },
 			{ href: "/management/p5m", icon: Settings, label: "Management Data P5M" },
+			{ href: "/management/ftw", icon: Settings, label: "Management Data FTW" },
 		] : []),
 	];
 
