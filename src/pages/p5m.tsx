@@ -41,7 +41,7 @@ export default function P5M() {
   const [selectedHistory, setSelectedHistory] = useState<HistoryReport | null>(null);
 
   async function loadForDate(selectedDate: string) {
-    setLoading(true); setError(""); setDetail(null);
+    setLoading(true); setError(""); setDetail(null); setConflictLock(null);
     try {
       const schedules = await customFetch<Schedule[]>(`/api/p5m/schedules?from=${selectedDate}&to=${selectedDate}`, { responseType: "json", credentials: "include" });
       const schedule = schedules.find(row => row.scheduleDate === selectedDate && row.status === "published");
