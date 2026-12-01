@@ -15,6 +15,7 @@ import Sosialisasi from "@/pages/sosialisasi";
 import SafetyTalk from "@/pages/safety-talk";
 import Login from "@/pages/login";
 import FTW from "@/pages/ftw";
+import FTWMonitoring from "@/pages/ftw-monitoring";
 import P5M from "@/pages/p5m";
 import P5MManagement from "@/pages/p5m-management";
 import P5MMonitoring from "@/pages/p5m-monitoring";
@@ -25,6 +26,12 @@ function AdminRoute({ component: Component }: { component: ComponentType }) {
   const { isAdmin, loading } = useAuth();
   if (loading) return <div className="p-8 text-sm text-muted-foreground">Memeriksa sesi...</div>;
   return isAdmin ? <Component /> : <Redirect to="/" />;
+}
+
+function FTWMonitoringRoute({ component: Component }: { component: ComponentType }) {
+  const { role, loading } = useAuth();
+  if (loading) return <div className="p-8 text-sm text-muted-foreground">Memeriksa sesi...</div>;
+  return ["admin", "pjo", "supervisor"].includes(role) ? <Component /> : <Redirect to="/" />;
 }
 
 function P5MMonitoringRoute({ component: Component }: { component: ComponentType }) {
@@ -42,6 +49,7 @@ function Router() {
       <Route path="/" component={Dashboard} />
       <Route path="/login" component={Login} />
       <Route path="/ftw" component={FTW} />
+      <Route path="/ftw/monitoring"><FTWMonitoringRoute component={FTWMonitoring} /></Route>
       <Route path="/p5m" component={P5M} />
       <Route path="/p5m/monitoring"><P5MMonitoringRoute component={P5MMonitoring} /></Route>
       <Route path="/management/p5m"><AdminRoute component={P5MManagement} /></Route>
