@@ -32,7 +32,7 @@ export default function P5MManagement() {
 
   async function load() {
     const data = await customFetch<Schedule[]>("/api/p5m/schedules?from=2026-01-01&to=2027-12-31", { responseType: "json", credentials: "include" });
-    setSchedules(data);
+    setSchedules([...data].sort((a, b) => a.scheduleDate.localeCompare(b.scheduleDate)));
   }
   useEffect(() => { load().catch(e => setError(e instanceof Error ? e.message : "Gagal memuat jadwal P5M.")).finally(() => setLoading(false)); }, []);
 
