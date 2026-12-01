@@ -1,4 +1,4 @@
-import { Switch, Route, Router as WouterRouter, Redirect } from "wouter";
+import { Switch, Route, Router as WouterRouter, Redirect, useLocation } from "wouter";
 import type { ComponentType } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
@@ -14,6 +14,10 @@ import SafetyCampaign from "@/pages/safety-campaign";
 import Sosialisasi from "@/pages/sosialisasi";
 import SafetyTalk from "@/pages/safety-talk";
 import Login from "@/pages/login";
+import FTW from "@/pages/ftw";
+import P5M from "@/pages/p5m";
+import P5MManagement from "@/pages/p5m-management";
+import P5MMonitoring from "@/pages/p5m-monitoring";
 
 const queryClient = new QueryClient();
 
@@ -23,11 +27,24 @@ function AdminRoute({ component: Component }: { component: ComponentType }) {
   return isAdmin ? <Component /> : <Redirect to="/" />;
 }
 
+function P5MMonitoringRoute({ component: Component }: { component: ComponentType }) {
+  const { role, loading } = useAuth();
+  if (loading) return <div className="p-8 text-sm text-muted-foreground">Memeriksa sesi...</div>;
+  return ["admin", "pjo"].includes(role) ? <Component /> : <Redirect to="/" />;
+}
+
 function Router() {
+  const { mustChangePassword, loading } = useAuth();
+  const [location] = useLocation();
+  if (!loading && mustChangePassword && location !== "/login") return <Redirect to="/login" />;
   return (
     <Switch>
       <Route path="/" component={Dashboard} />
       <Route path="/login" component={Login} />
+      <Route path="/ftw" component={FTW} />
+      <Route path="/p5m" component={P5M} />
+      <Route path="/p5m/monitoring"><P5MMonitoringRoute component={P5MMonitoring} /></Route>
+      <Route path="/management/p5m"><AdminRoute component={P5MManagement} /></Route>
       <Route path="/upload">
         <AdminRoute component={UploadData} />
       </Route>
