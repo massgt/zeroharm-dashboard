@@ -6,6 +6,8 @@ export type AppRole = "admin" | "pjo" | "supervisor" | "worker" | "viewer";
 type AuthState = {
   role: AppRole;
   nik: string | null;
+  displayName: string;
+  jabatan: string;
   mustChangePassword: boolean;
   isAdmin: boolean;
   isAuthenticated: boolean;
@@ -20,22 +22,22 @@ const roles: AppRole[] = ["admin", "pjo", "supervisor", "worker", "viewer"];
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [role, setRole] = useState<AppRole>("viewer");
-  const [nik, setNik] = useState<string | null>(null);
+  const [nik, setNik] = useState<string | null>(null);\n  const [displayName, setDisplayName] = useState("Viewer");\n  const [jabatan, setJabatan] = useState("Akses baca saja");
   const [mustChangePassword, setMustChangePassword] = useState(false);
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [loading, setLoading] = useState(true);
 
-  const applyAccount = useCallback((account?: { role?: string; nik?: string; mustChangePassword?: boolean }) => {
+  const applyAccount = useCallback((account?: { role?: string; nik?: string; mustChangePassword?: boolean; displayName?: string; jabatan?: string }) => {
     const nextRole = roles.includes(account?.role as AppRole) ? account!.role as AppRole : "viewer";
     setRole(nextRole);
-    setNik(account?.nik ?? null);
+    setNik(account?.nik ?? null);\n    setDisplayName(account?.displayName ?? (nextRole === "admin" ? "Administrator" : account?.nik ?? "Viewer"));\n    setJabatan(account?.jabatan ?? (nextRole === "admin" ? "Administrator" : nextRole.toUpperCase()));
     setMustChangePassword(Boolean(account?.mustChangePassword));
     setIsAuthenticated(Boolean(account));
   }, []);
 
   const refresh = useCallback(async () => {
     try {
-      const result = await customFetch<{ authenticated?: boolean; account?: { role?: string; nik?: string; mustChangePassword?: boolean } }>(
+      const result = await customFetch<{ authenticated?: boolean; account?: { role?: string; nik?: string; mustChangePassword?: boolean; displayName?: string; jabatan?: string } }>(
         "/api/auth/me", { responseType: "json", credentials: "include" },
       );
       applyAccount(result.authenticated ? result.account : undefined);
@@ -71,9 +73,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [applyAccount]);
 
   const value = useMemo(() => ({
-    role, nik, mustChangePassword, isAdmin: role === "admin", isAuthenticated,
+    role, nik, displayName, jabatan, mustChangePassword, isAdmin: role === "admin", isAuthenticated,
     loading, refresh, login, changePassword, logout,
-  }), [role, nik, mustChangePassword, isAuthenticated, loading, refresh, login, changePassword, logout]);
+  }), [role, nik, displayName, jabatan, mustChangePassword, isAuthenticated, loading, refresh, login, changePassword, logout]);
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
