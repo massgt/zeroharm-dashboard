@@ -26,7 +26,8 @@ export default function P5M() {
   const canReport = ["admin", "pjo", "supervisor"].includes(role);
   const [date, setDate] = useState(localToday());
   const [detail, setDetail] = useState<ScheduleDetail | null>(null);
-  const [shift, setShift] = useState<"DAY" | "NIGHT" | "MOBILE">("DAY");\n  const [conflictLock, setConflictLock] = useState<ShiftLock | null>(null);
+  const [shift, setShift] = useState<"DAY" | "NIGHT" | "MOBILE">("DAY");
+  const [conflictLock, setConflictLock] = useState<ShiftLock | null>(null);
   const [lateReason, setLateReason] = useState("");
   const [notes, setNotes] = useState("");
   const [items, setItems] = useState<Record<string, ReportItem>>({});
@@ -62,7 +63,9 @@ export default function P5M() {
 
   async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!detail) return;\n    const existingLock = detail.shiftLocks?.find(lock => lock.shift === shift);\n    if (existingLock) { setConflictLock(existingLock); return; }
+    if (!detail) return;
+    const existingLock = detail.shiftLocks?.find(lock => lock.shift === shift);
+    if (existingLock) { setConflictLock(existingLock); return; }
     setSubmitting(true); setError("");
     try {
       await customFetch("/api/p5m/submissions", {
@@ -76,7 +79,9 @@ export default function P5M() {
     finally { setSubmitting(false); }
   }
 
-  const selectedShiftLock = detail?.shiftLocks?.find(lock => lock.shift === shift) ?? null;\n\n  if (!isAuthenticated) return <div className="rounded-lg border p-6">Silakan login untuk mengakses P5M.</div>;
+  const selectedShiftLock = detail?.shiftLocks?.find(lock => lock.shift === shift) ?? null;
+
+  if (!isAuthenticated) return <div className="rounded-lg border p-6">Silakan login untuk mengakses P5M.</div>;
   if (!canReport) return <div className="rounded-lg border p-6">Akun Anda tidak memiliki akses P5M.</div>;
 
   return <main className="mx-auto max-w-4xl space-y-5">
