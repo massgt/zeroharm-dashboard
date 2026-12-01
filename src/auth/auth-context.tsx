@@ -8,6 +8,8 @@ type AuthState = {
   nik: string | null;
   displayName: string;
   jabatan: string;
+  displayName: string;
+  jabatan: string;
   mustChangePassword: boolean;
   isAdmin: boolean;
   isAuthenticated: boolean;
@@ -22,7 +24,7 @@ const roles: AppRole[] = ["admin", "pjo", "supervisor", "worker", "viewer"];
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [role, setRole] = useState<AppRole>("viewer");
-  const [nik, setNik] = useState<string | null>(null);\n  const [displayName, setDisplayName] = useState("Viewer");\n  const [jabatan, setJabatan] = useState("Akses baca saja");
+  const [nik, setNik] = useState<string | null>(null);\n  const [displayName, setDisplayName] = useState("Viewer");\n  const [jabatan, setJabatan] = useState("Akses baca saja");\n  const [displayName, setDisplayName] = useState("Viewer");\n  const [jabatan, setJabatan] = useState("Akses baca saja");
   const [mustChangePassword, setMustChangePassword] = useState(false);
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -30,7 +32,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const applyAccount = useCallback((account?: { role?: string; nik?: string; mustChangePassword?: boolean; displayName?: string; jabatan?: string }) => {
     const nextRole = roles.includes(account?.role as AppRole) ? account!.role as AppRole : "viewer";
     setRole(nextRole);
-    setNik(account?.nik ?? null);\n    setDisplayName(account?.displayName ?? (nextRole === "admin" ? "Administrator" : account?.nik ?? "Viewer"));\n    setJabatan(account?.jabatan ?? (nextRole === "admin" ? "Administrator" : nextRole.toUpperCase()));
+    setNik(account?.nik ?? null);\n    setDisplayName(account?.displayName ?? (nextRole === "admin" ? "Administrator" : account?.nik ?? "Viewer"));\n    setJabatan(account?.jabatan ?? (nextRole === "admin" ? "Administrator" : nextRole.toUpperCase()));\n    setDisplayName(account?.displayName ?? (nextRole === "admin" ? "Administrator" : account?.nik ?? "Viewer"));\n    setJabatan(account?.jabatan ?? (nextRole === "admin" ? "Administrator" : nextRole.toUpperCase()));
     setMustChangePassword(Boolean(account?.mustChangePassword));
     setIsAuthenticated(Boolean(account));
   }, []);
