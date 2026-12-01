@@ -51,7 +51,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
 		{ href: "/", icon: Activity, label: "Dashboard", section: "MONITORING" },
 		{ href: "/summary", icon: FileBarChart, label: "Summary SAP" },
 		{ href: "/safety-talk", icon: Activity, label: "Safety Talk", section: "SAFETY PROGRAM" },
-		...(["supervisor", "pjo"].includes(role) || isAdmin ? [{ href: "/p5m", icon: Activity, label: "Pelaporan P5M", section: "P5M" }] : []),
+		...(["supervisor", "pjo"].includes(role) || isAdmin ? [{ href: "/p5m", icon: Activity, label: "Pelaporan P5M", section: "P5M" }, ...(["pjo"].includes(role) || isAdmin ? [{ href: "/p5m/monitoring", icon: FileBarChart, label: "Monitoring P5M" }] : [])] : []),
 		...(["worker", "supervisor", "pjo"].includes(role) || isAdmin ? [{ href: "/ftw", icon: BookOpen, label: "Fit to Work (FTW)", section: "FIT TO WORK" }] : []),
 		{ href: "/sosialisasi", icon: BookOpen, label: "Sosialisasi IBPR & GR" },
 		{ href: "/safety-campaign", icon: Megaphone, label: "Safety Campaign" },
