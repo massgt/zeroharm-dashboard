@@ -3,11 +3,16 @@ import type { ReactNode } from "react";
 import { customFetch } from "@/api-client/custom-fetch";
 
 export type AppRole = "admin" | "pjo" | "supervisor" | "worker" | "viewer";
+type AccountProfile = {
+  role?: string;
+  nik?: string;
+  mustChangePassword?: boolean;
+  displayName?: string;
+  jabatan?: string;
+};
 type AuthState = {
   role: AppRole;
   nik: string | null;
-  displayName: string;
-  jabatan: string;
   displayName: string;
   jabatan: string;
   mustChangePassword: boolean;
@@ -24,22 +29,26 @@ const roles: AppRole[] = ["admin", "pjo", "supervisor", "worker", "viewer"];
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [role, setRole] = useState<AppRole>("viewer");
-  const [nik, setNik] = useState<string | null>(null);\n  const [displayName, setDisplayName] = useState("Viewer");\n  const [jabatan, setJabatan] = useState("Akses baca saja");\n  const [displayName, setDisplayName] = useState("Viewer");\n  const [jabatan, setJabatan] = useState("Akses baca saja");
+  const [nik, setNik] = useState<string | null>(null);
+  const [displayName, setDisplayName] = useState("Viewer");
+  const [jabatan, setJabatan] = useState("Akses baca saja");
   const [mustChangePassword, setMustChangePassword] = useState(false);
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [loading, setLoading] = useState(true);
 
-  const applyAccount = useCallback((account?: { role?: string; nik?: string; mustChangePassword?: boolean; displayName?: string; jabatan?: string }) => {
+  const applyAccount = useCallback((account?: AccountProfile) => {
     const nextRole = roles.includes(account?.role as AppRole) ? account!.role as AppRole : "viewer";
     setRole(nextRole);
-    setNik(account?.nik ?? null);\n    setDisplayName(account?.displayName ?? (nextRole === "admin" ? "Administrator" : account?.nik ?? "Viewer"));\n    setJabatan(account?.jabatan ?? (nextRole === "admin" ? "Administrator" : nextRole.toUpperCase()));\n    setDisplayName(account?.displayName ?? (nextRole === "admin" ? "Administrator" : account?.nik ?? "Viewer"));\n    setJabatan(account?.jabatan ?? (nextRole === "admin" ? "Administrator" : nextRole.toUpperCase()));
+    setNik(account?.nik ?? null);
+    setDisplayName(account?.displayName ?? (nextRole === "admin" ? "Administrator" : account?.nik ?? "Viewer"));
+    setJabatan(account?.jabatan ?? (nextRole === "admin" ? "Administrator" : nextRole.toUpperCase()));
     setMustChangePassword(Boolean(account?.mustChangePassword));
     setIsAuthenticated(Boolean(account));
   }, []);
 
   const refresh = useCallback(async () => {
     try {
-      const result = await customFetch<{ authenticated?: boolean; account?: { role?: string; nik?: string; mustChangePassword?: boolean; displayName?: string; jabatan?: string } }>(
+      const result = await customFetch<{ authenticated?: boolean; account?: AccountProfile }>(
         "/api/auth/me", { responseType: "json", credentials: "include" },
       );
       applyAccount(result.authenticated ? result.account : undefined);
@@ -51,14 +60,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => { void refresh(); }, [refresh]);
 
   const login = useCallback(async (nikValue: string, password: string) => {
-    const result = await customFetch<{ authenticated: boolean; account: { role: string; nik: string; mustChangePassword: boolean } }>(
+    const result = await customFetch<{ authenticated: boolean; account: AccountProfile }>(
       "/api/auth/login", {
         method: "POST", body: JSON.stringify({ nik: nikValue, password }),
         responseType: "json", credentials: "include",
       },
     );
     applyAccount(result.account);
-  }, [applyAccount]);
+    await refresh();
+  }, [applyAccount, refresh]);
 
   const changePassword = useCallback(async (currentPassword: string, newPassword: string) => {
     await customFetch("/api/auth/change-password", {
