@@ -101,7 +101,8 @@ export default function FTW() {
       <p className="mt-2 max-w-2xl text-sm text-blue-100">Pastikan kondisi tubuh dan kesiapan diri sebelum memulai aktivitas kerja. Jawab setiap pertanyaan dengan jujur.</p>
       <div className="mt-4 flex flex-wrap gap-2 text-xs"><span className="rounded-full bg-white/15 px-3 py-1.5">Pemeriksaan sebelum bekerja</span><span className="rounded-full bg-white/15 px-3 py-1.5">General · Semua Personel</span></div>
     </header>
-    {loading ? <p className="text-sm text-muted-foreground">Memuat formulir...</p> : !form ? <div className="rounded-lg border p-4 text-sm">{error || "Formulir FTW aktif belum tersedia."}</div> : <>
+    {loading ? <p className="text-sm text-muted-foreground">Memuat formulir...</p> : !form ? <div className="rounded-lg border p-4 text-sm">{error || "Formulir FTW aktif belum tersedia."}</div> : (
+      <div className="space-y-4">
       <div className="rounded-xl border border-sky-100 bg-gradient-to-br from-white to-sky-50 p-5 shadow-sm space-y-3">
         <h2 className="font-semibold">{form.title}</h2>
         {form.description && <p className="text-sm text-muted-foreground">{form.description}</p>}
@@ -124,7 +125,8 @@ export default function FTW() {
         {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
         <Button type="submit" disabled={submitting || answeredCount !== requiredCount} className="w-full">{submitting ? "Mengirim..." : "Kirim FTW"}</Button>
       </form>
-    </>}
+      </div>
+    )}
     {submittedSummary && <div className="fixed inset-0 z-[120] flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm"><section role="dialog" aria-modal="true" aria-labelledby="ftw-success-title" className="w-full max-w-md overflow-hidden rounded-2xl bg-white shadow-2xl"><div className="bg-gradient-to-r from-emerald-600 to-teal-600 px-6 py-7 text-center text-white"><div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-white/20 text-3xl">✓</div><h2 id="ftw-success-title" className="mt-3 text-xl font-bold">FTW Berhasil Dikirim</h2><p className="mt-1 text-sm text-emerald-50">Data pemeriksaan kamu sudah tersimpan.</p></div><div className="space-y-3 p-6"><div className="flex justify-between text-sm"><span className="text-slate-500">Tanggal</span><b>{formatDate(submittedSummary.eventDate)}</b></div><div className="flex justify-between text-sm"><span className="text-slate-500">Shift</span><b>{submittedSummary.shift === "DAY" ? "Day Shift" : "Night Shift"}</b></div><div className="rounded-xl border p-4"><p className="text-xs text-slate-500">Hasil pemeriksaan</p><p className={`mt-2 inline-flex rounded-full border px-3 py-1.5 text-sm font-bold ${statusTone(submittedSummary.fatigueStatus)}`}>{statusLabel(submittedSummary.fatigueStatus)}</p><p className="mt-3 text-sm text-slate-600">Total skor <b className="text-slate-900">{submittedSummary.totalScore}</b></p></div><p className="text-xs text-slate-500">Pengisian FTW hanya dapat dilakukan satu kali dalam satu shift.</p><Button className="w-full" onClick={()=>setSubmittedSummary(null)}>Tutup</Button></div></section></div>}
   </div>;
 }
