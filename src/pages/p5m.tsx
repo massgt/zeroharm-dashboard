@@ -75,7 +75,7 @@ export default function P5M() {
       });
       toast({ title: "Laporan P5M berhasil dikirim" });
       await loadForDate(date);
-    } catch (err) { setError(err instanceof Error ? err.message : "Gagal mengirim laporan P5M."); }
+    } catch (err) { setError(err instanceof Error ? err.message : "Gagal mengirim laporan P5M."); await loadForDate(date); }
     finally { setSubmitting(false); }
   }
 
