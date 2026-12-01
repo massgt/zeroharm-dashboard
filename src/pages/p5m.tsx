@@ -10,7 +10,8 @@ type ScheduleItem = { id: string; sequenceNo: number; activityTitle: string; act
 type Schedule = { id: string; scheduleDate: string; title: string; notes?: string | null; status: string; items?: ScheduleItem[] };
 type ScheduleDetail = Schedule & { items: ScheduleItem[] };
 type ReportItem = { scheduleItemId: string; isCompliant: boolean; actualTitle: string; notes: string };
-type HistoryResponse = { data: HistoryReport[]; total: number; page: number; pageSize: number; totalPages: number };\ntype HistoryReport = {
+type HistoryResponse = { data: HistoryReport[]; total: number; page: number; pageSize: number; totalPages: number };
+type HistoryReport = {
   id: string; scheduleDate: string; shift: string; submittedAt: string; lateReason?: string | null;
   generalNotes?: string | null; nik?: string | null; supervisorName: string; items: Array<{
     id: string; planTitle: string; isCompliant: boolean; actualTitle?: string | null; notes?: string | null;
@@ -28,7 +29,10 @@ export default function P5M() {
   const [lateReason, setLateReason] = useState("");
   const [notes, setNotes] = useState("");
   const [items, setItems] = useState<Record<string, ReportItem>>({});
-  const [history, setHistory] = useState<HistoryReport[]>([]);\n  const [historyPage, setHistoryPage] = useState(1);\n  const [historyTotal, setHistoryTotal] = useState(0);\n  const historyPageSize = 10;
+  const [history, setHistory] = useState<HistoryReport[]>([]);
+  const [historyPage, setHistoryPage] = useState(1);
+  const [historyTotal, setHistoryTotal] = useState(0);
+  const historyPageSize = 10;
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
