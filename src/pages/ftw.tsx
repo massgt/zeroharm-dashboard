@@ -108,7 +108,7 @@ export default function FTW() {
           <div><label className="mb-1 block text-sm font-medium">Tanggal Pemeriksaan</label><Input type="date" value={eventDate} onChange={e => setEventDate(e.target.value)} required /></div>
           <div><label className="mb-1 block text-sm font-medium">Shift</label><select className="h-10 w-full rounded-md border bg-background px-3 text-sm" value={shift} onChange={e => setShift(e.target.value as "DAY" | "NIGHT")}><option value="DAY">Day Shift</option><option value="NIGHT">Night Shift</option></select></div>
         </div>
-        <div className="flex items-center justify-between gap-3"><p className="text-xs text-slate-600">Kategori: General · Terjawab: {answeredCount}/{requiredCount} pertanyaan wajib</p><span className="rounded-full bg-sky-100 px-3 py-1 text-xs font-semibold text-sky-800">Wajib diisi</span></div>
+        <div className="flex items-center justify-between gap-3"><p className="text-xs text-slate-600">Kategori: General · Terjawab: {alreadySubmitted ? requiredCount : answeredCount}/{requiredCount} pertanyaan wajib</p><span className={`rounded-full px-3 py-1 text-xs font-semibold ${alreadySubmitted ? "bg-emerald-100 text-emerald-800" : "bg-sky-100 text-sky-800"}`}>{alreadySubmitted ? "Sudah diisi" : "Wajib diisi"}</span></div>
       </div>
       {alreadySubmitted ? (
         <section className={`rounded-xl border p-6 shadow-sm ${statusCardTone(alreadySubmitted.fatigueStatus).card}`}>
