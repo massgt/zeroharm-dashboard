@@ -10,7 +10,9 @@ type Option = { id: string; optionLabel: string; optionValue: string; score: num
 type Question = { id: string; sequenceNo: number; questionText: string; answerType: "BOOLEAN" | "SINGLE_CHOICE" | "MULTIPLE_CHOICE" | "TEXT" | "NUMBER"; isRequired: boolean; helpText?: string | null; description?: string | null; options: Option[] };
 type Questionnaire = { id: string; title: string; description?: string | null; category: string; questions: Question[] };
 type Answer = { answerBoolean?: boolean; answerText?: string; answerNumber?: number; selectedOptionIds?: string[]; note?: string };
-type Submission = { id: string; nik: string; eventDate: string; shift: "DAY" | "NIGHT"; category: string; submittedAt: string; answers: Answer[] };
+type Submission = { id: string; nik: string; eventDate: string; shift: "DAY" | "NIGHT"; category: string; submittedAt: string; totalScore: number; fatigueStatus: string; answers: Answer[] };
+const statusLabel = (status: string) => status === "AMAN_BEKERJA" ? "Aman Bekerja" : status === "PENGAWASAN_PRIBADI" ? "Di Bawah Pengawasan Pribadi" : status === "PENGAWASAN_PENGAWAS" ? "Di Bawah Pengawasan Pengawas" : "Tidak Dapat Bekerja";
+const statusTone = (status: string) => status === "AMAN_BEKERJA" ? "border-emerald-200 bg-emerald-50 text-emerald-800" : status === "PENGAWASAN_PRIBADI" ? "border-amber-200 bg-amber-50 text-amber-800" : status === "PENGAWASAN_PENGAWAS" ? "border-orange-200 bg-orange-50 text-orange-800" : "border-rose-200 bg-rose-50 text-rose-800";
 
 export default function FTW() {
   const { role, isAuthenticated } = useAuth();
@@ -22,7 +24,7 @@ export default function FTW() {
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
-  const [history, setHistory] = useState<Submission[]>([]);
+  const [history, setHistory] = useState<Submission[]>([]);\n  const [submittedSummary, setSubmittedSummary] = useState<Submission | null>(null);
   const canUseFtw = ["admin", "pjo", "supervisor", "worker"].includes(role);
   const canMonitor = ["admin", "pjo", "supervisor"].includes(role);
 
@@ -45,6 +47,7 @@ export default function FTW() {
     return () => { active = false; };
   }, [isAuthenticated, role, canUseFtw]);
 
+  const alreadySubmitted = history.find(item => item.eventDate === eventDate && item.shift === shift);
   const requiredCount = form?.questions.filter(q => q.isRequired).length ?? 0;
   const answeredCount = useMemo(() => form?.questions.filter(q => q.isRequired).filter(q => {
     const a = answers[q.id];
@@ -90,25 +93,31 @@ export default function FTW() {
   if (!canUseFtw) return <div className="rounded-lg border p-6">Akun Anda tidak memiliki akses untuk FTW.</div>;
 
   return <div className="mx-auto max-w-3xl space-y-5">
-    <div><h1 className="text-2xl font-bold">Fit to Work (FTW)</h1><p className="mt-1 text-sm text-muted-foreground">Lengkapi pemeriksaan kondisi kesiapan kerja sebelum memulai pekerjaan.</p></div>
+    <header className="overflow-hidden rounded-2xl bg-gradient-to-br from-sky-700 via-blue-700 to-indigo-800 p-6 text-white shadow-lg">
+      <p className="text-xs font-semibold uppercase tracking-[.18em] text-sky-100">Zero Harm 2.0 · Safety First</p>
+      <h1 className="mt-2 text-3xl font-bold">Fit to Work</h1>
+      <p className="mt-2 max-w-2xl text-sm text-blue-100">Pastikan kondisi tubuh dan kesiapan diri sebelum memulai aktivitas kerja. Jawab setiap pertanyaan dengan jujur.</p>
+      <div className="mt-4 flex flex-wrap gap-2 text-xs"><span className="rounded-full bg-white/15 px-3 py-1.5">Pemeriksaan sebelum bekerja</span><span className="rounded-full bg-white/15 px-3 py-1.5">General · Semua Personel</span></div>
+    </header>
     {loading ? <p className="text-sm text-muted-foreground">Memuat formulir...</p> : !form ? <div className="rounded-lg border p-4 text-sm">{error || "Formulir FTW aktif belum tersedia."}</div> : <>
-      <div className="rounded-lg border bg-card p-4 space-y-3">
+      <div className="rounded-xl border border-sky-100 bg-gradient-to-br from-white to-sky-50 p-5 shadow-sm space-y-3">
         <h2 className="font-semibold">{form.title}</h2>
         {form.description && <p className="text-sm text-muted-foreground">{form.description}</p>}
         <div className="grid gap-3 sm:grid-cols-2">
           <div><label className="mb-1 block text-sm font-medium">Tanggal Pemeriksaan</label><Input type="date" value={eventDate} onChange={e => setEventDate(e.target.value)} required /></div>
           <div><label className="mb-1 block text-sm font-medium">Shift</label><select className="h-10 w-full rounded-md border bg-background px-3 text-sm" value={shift} onChange={e => setShift(e.target.value as "DAY" | "NIGHT")}><option value="DAY">Day Shift</option><option value="NIGHT">Night Shift</option></select></div>
         </div>
-        <p className="text-xs text-muted-foreground">Kategori: General · Terjawab: {answeredCount}/{requiredCount} pertanyaan wajib</p>
+        <div className="flex items-center justify-between gap-3"><p className="text-xs text-slate-600">Kategori: General · Terjawab: {answeredCount}/{requiredCount} pertanyaan wajib</p><span className="rounded-full bg-sky-100 px-3 py-1 text-xs font-semibold text-sky-800">Wajib diisi</span></div>
       </div>
-      <form onSubmit={submit} className="space-y-4">
-        {[...form.questions].sort((a,b) => a.sequenceNo-b.sequenceNo).map((q,index) => <section key={q.id} className="rounded-lg border bg-card p-4 space-y-3">
+      {alreadySubmitted ? <section className="rounded-xl border border-emerald-200 bg-emerald-50 p-6 shadow-sm"><div className="flex items-start gap-3"><div className="rounded-full bg-emerald-100 p-2 text-emerald-700">✓</div><div><h2 className="text-lg font-bold text-emerald-900">FTW sudah diisi untuk shift ini</h2><p className="mt-1 text-sm text-emerald-800">Kamu sudah mengirim pemeriksaan pada {formatDate(alreadySubmitted.eventDate)} untuk {alreadySubmitted.shift === "DAY" ? "Day Shift" : "Night Shift"}. Pengisian FTW hanya dapat dilakukan satu kali dalam satu shift.</p><div className="mt-4 rounded-lg border border-emerald-200 bg-white p-4"><p className="text-xs text-slate-500">Status pemeriksaan</p><p className="mt-1 font-semibold text-slate-900">{statusLabel(alreadySubmitted.fatigueStatus)}</p><p className="mt-1 text-sm text-slate-600">Total skor: {alreadySubmitted.totalScore}</p></div></div></div></section> : <form onSubmit={submit} className="space-y-4">
+        {[...form.questions].sort((a,b) => a.sequenceNo-b.sequenceNo).map((q,index) => <section key={q.id} className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm space-y-3">
           <div><p className="font-medium">{index+1}. {q.questionText} {q.isRequired && <span className="text-destructive">*</span>}</p>{q.description && <p className="mt-1 text-sm text-muted-foreground">{q.description}</p>}{q.helpText && <p className="mt-1 text-xs text-muted-foreground">{q.helpText}</p>}</div>
-          {q.answerType === "BOOLEAN" && <div className="flex gap-4"><label className="flex items-center gap-2 text-sm"><input type="radio" name={q.id} checked={answers[q.id]?.answerBoolean === true} onChange={() => setAnswer(q,{answerBoolean:true})}/> Ya</label><label className="flex items-center gap-2 text-sm"><input type="radio" name={q.id} checked={answers[q.id]?.answerBoolean === false} onChange={() => setAnswer(q,{answerBoolean:false})}/> Tidak</label></div>}
+          {q.answerType === "BOOLEAN" && <div className="flex flex-wrap gap-3"><label className={`flex cursor-pointer items-center gap-2 rounded-lg border px-4 py-3 text-sm ${answers[q.id]?.answerBoolean === true ? "border-emerald-400 bg-emerald-50 text-emerald-800" : "border-slate-200"}`}><input type="radio" name={q.id} checked={answers[q.id]?.answerBoolean === true} onChange={() => setAnswer(q,{answerBoolean:true})}/> Ya</label><label className={`flex cursor-pointer items-center gap-2 rounded-lg border px-4 py-3 text-sm ${answers[q.id]?.answerBoolean === false ? "border-rose-400 bg-rose-50 text-rose-800" : "border-slate-200"}`}><input type="radio" name={q.id} checked={answers[q.id]?.answerBoolean === false} onChange={() => setAnswer(q,{answerBoolean:false})}/> Tidak</label></div>}
+          {q.answerType === "BOOLEAN" && answers[q.id]?.answerBoolean === false && <div className="space-y-1 rounded-lg border border-rose-200 bg-rose-50 p-3"><label className="text-xs font-semibold text-rose-800">Jelaskan alasan jawaban Tidak (wajib)</label><textarea className="min-h-20 w-full rounded-md border border-rose-200 bg-white p-3 text-sm" value={answers[q.id]?.note ?? ""} onChange={e=>setAnswer(q,{...answers[q.id],note:e.target.value})} placeholder="Tuliskan alasan atau kondisi yang dialami..." required /></div>}
           {q.answerType === "TEXT" && <Input value={answers[q.id]?.answerText ?? ""} onChange={e => setAnswer(q,{answerText:e.target.value})} required={q.isRequired}/>}
           {q.answerType === "NUMBER" && <Input type="number" value={answers[q.id]?.answerNumber ?? ""} onChange={e => setAnswer(q,{answerNumber:e.target.value === "" ? undefined : Number(e.target.value)})} required={q.isRequired}/>}
-          {(q.answerType === "SINGLE_CHOICE" || q.answerType === "MULTIPLE_CHOICE") && <div className="space-y-2">{q.options.map(option => <label key={option.id} className="flex items-center gap-2 text-sm"><input type={q.answerType === "SINGLE_CHOICE" ? "radio" : "checkbox"} name={q.id} checked={answers[q.id]?.selectedOptionIds?.includes(option.id) ?? false} onChange={e => { const selected = answers[q.id]?.selectedOptionIds ?? []; setAnswer(q,{...answers[q.id],selectedOptionIds:q.answerType === "SINGLE_CHOICE" ? [option.id] : e.target.checked ? [...selected,option.id] : selected.filter(id=>id!==option.id)}); }}/>{option.optionLabel}</label>)}</div>}
-          {q.options.some(option => answers[q.id]?.selectedOptionIds?.includes(option.id) && option.requiresNote) && <div className="space-y-1"><label className="text-xs font-medium text-muted-foreground">Catatan wajib untuk jawaban ini</label><textarea className="min-h-20 w-full rounded-md border bg-background p-3 text-sm" value={answers[q.id]?.note ?? ""} onChange={e=>setAnswer(q,{...answers[q.id],note:e.target.value})} placeholder="Jelaskan kondisi atau alasan..." required /></div>}
+          {(q.answerType === "SINGLE_CHOICE" || q.answerType === "MULTIPLE_CHOICE") && <div className="grid gap-2 sm:grid-cols-2">{q.options.map(option => { const checked=answers[q.id]?.selectedOptionIds?.includes(option.id) ?? false; const negative=option.requiresNote || option.score>0; return <label key={option.id} className={`flex cursor-pointer items-center gap-3 rounded-lg border p-3 text-sm transition ${checked ? negative ? "border-rose-400 bg-rose-50 text-rose-900" : "border-emerald-400 bg-emerald-50 text-emerald-900" : "border-slate-200 hover:border-sky-300 hover:bg-sky-50"}`}><input type={q.answerType === "SINGLE_CHOICE" ? "radio" : "checkbox"} name={q.id} checked={checked} onChange={e => { const selected = answers[q.id]?.selectedOptionIds ?? []; setAnswer(q,{...answers[q.id],selectedOptionIds:q.answerType === "SINGLE_CHOICE" ? [option.id] : e.target.checked ? [...selected,option.id] : selected.filter(id=>id!==option.id)}); }}/><span className="flex-1">{option.optionLabel}</span>{negative&&<span className="text-[10px] font-semibold uppercase text-rose-600">Perlu penjelasan</span>}</label>; })}</div>}
+          {q.options.some(option => answers[q.id]?.selectedOptionIds?.includes(option.id) && (option.requiresNote || option.score > 0)) && <div className="space-y-1 rounded-lg border border-rose-200 bg-rose-50 p-3"><label className="text-xs font-semibold text-rose-800">Jelaskan alasan jawaban yang dipilih (wajib)</label><textarea className="min-h-20 w-full rounded-md border border-rose-200 bg-white p-3 text-sm" value={answers[q.id]?.note ?? ""} onChange={e=>setAnswer(q,{...answers[q.id],note:e.target.value})} placeholder="Tuliskan alasan atau kondisi yang dialami..." required /></div>}
         </section>)}
         {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
         <Button type="submit" disabled={submitting || answeredCount !== requiredCount} className="w-full">{submitting ? "Mengirim..." : "Kirim FTW"}</Button>
