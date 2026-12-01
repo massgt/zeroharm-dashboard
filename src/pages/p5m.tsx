@@ -10,7 +10,7 @@ type ScheduleItem = { id: string; sequenceNo: number; activityTitle: string; act
 type Schedule = { id: string; scheduleDate: string; title: string; notes?: string | null; status: string; items?: ScheduleItem[] };
 type ScheduleDetail = Schedule & { items: ScheduleItem[] };
 type ReportItem = { scheduleItemId: string; isCompliant: boolean; actualTitle: string; notes: string };
-type HistoryReport = {
+type HistoryResponse = { data: HistoryReport[]; total: number; page: number; pageSize: number; totalPages: number };\ntype HistoryReport = {
   id: string; scheduleDate: string; shift: string; submittedAt: string; lateReason?: string | null;
   generalNotes?: string | null; nik?: string | null; supervisorName: string; items: Array<{
     id: string; planTitle: string; isCompliant: boolean; actualTitle?: string | null; notes?: string | null;
@@ -28,7 +28,7 @@ export default function P5M() {
   const [lateReason, setLateReason] = useState("");
   const [notes, setNotes] = useState("");
   const [items, setItems] = useState<Record<string, ReportItem>>({});
-  const [history, setHistory] = useState<HistoryReport[]>([]);
+  const [history, setHistory] = useState<HistoryReport[]>([]);\n  const [historyPage, setHistoryPage] = useState(1);\n  const [historyTotal, setHistoryTotal] = useState(0);\n  const historyPageSize = 10;
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
@@ -53,7 +53,7 @@ export default function P5M() {
   useEffect(() => {
     if (!isAuthenticated || !canReport) { setLoading(false); return; }
     void loadForDate(date);
-  }, [isAuthenticated, role, date]);
+  }, [isAuthenticated, role, date, historyPage]);
 
   async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -97,7 +97,7 @@ export default function P5M() {
         <Button type="submit" className="w-full" disabled={submitting}>{submitting?"Mengirim...":"Kirim Laporan P5M"}</Button>
       </form>
     </>}
-    <section className="space-y-2"><div className="flex items-center justify-between"><h2 className="font-semibold">Riwayat Laporan Saya</h2><span className="text-xs text-muted-foreground">{history.length} laporan</span></div>
+    <section className="space-y-2"><div className="flex items-center justify-between"><h2 className="font-semibold">Riwayat Laporan Saya</h2><span className="text-xs text-muted-foreground">{historyTotal} laporan</span></div>
       <div className="overflow-x-auto rounded-lg border"><table className="w-full min-w-[680px] text-sm"><thead className="bg-muted/50"><tr>{["Tanggal & Shift","NIK Pengawas","Nama Pengawas","Sesuai","Tidak sesuai","Detail"].map(x=><th key={x} className="px-3 py-3 text-left">{x}</th>)}</tr></thead><tbody>{history.map(r=><tr key={r.id} className="border-t"><td className="px-3 py-3">{r.scheduleDate} · {r.shift==="DAY"?"Shift 1":"Shift 2"}</td><td className="px-3 py-3">{r.nik??"-"}</td><td className="px-3 py-3">{r.supervisorName}</td><td className="px-3 py-3 text-emerald-700">{r.compliantCount}</td><td className="px-3 py-3 text-red-600">{r.nonCompliantCount}</td><td className="px-3 py-3"><Button size="icon" variant="outline" aria-label="Lihat detail" onClick={()=>setSelectedHistory(r)}><Eye className="h-4 w-4"/></Button></td></tr>)}{!history.length&&<tr><td colSpan={6} className="px-3 py-6 text-center text-muted-foreground">Belum ada riwayat laporan untuk tanggal ini.</td></tr>}</tbody></table></div>
     </section>
     {selectedHistory&&<div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/50 p-4" onMouseDown={e=>{if(e.target===e.currentTarget)setSelectedHistory(null);}}><section role="dialog" aria-modal="true" className="max-h-[90vh] w-full max-w-xl overflow-y-auto rounded-xl bg-background shadow-xl"><div className="flex items-center justify-between border-b p-4"><div><h2 className="font-semibold">Detail Riwayat P5M</h2><p className="text-xs text-muted-foreground">{selectedHistory.scheduleDate} · {selectedHistory.shift==="DAY"?"Shift 1":"Shift 2"}</p></div><Button variant="ghost" size="icon" onClick={()=>setSelectedHistory(null)}><X className="h-4 w-4"/></Button></div><div className="space-y-4 p-4"><div className="grid gap-2 sm:grid-cols-2"><p className="text-sm">NIK: <b>{selectedHistory.nik??"-"}</b></p><p className="text-sm">Nama: <b>{selectedHistory.supervisorName}</b></p><p className="text-sm">Waktu: <b>{new Date(selectedHistory.submittedAt).toLocaleString("id-ID")}</b></p></div>{selectedHistory.items.map((it,i)=><div key={it.id} className="rounded-lg border p-3 text-sm space-y-1"><b>{i+1}. {it.planTitle}</b><p>Status: {it.isCompliant?"Sesuai":"Tidak sesuai"}</p><p>Tema aktual: {it.actualTitle||it.planTitle||"-"}</p><p>Keterangan: {it.notes||"-"}</p></div>)}<p className="text-sm">Alasan keterlambatan: {selectedHistory.lateReason||"-"}</p><p className="text-sm">Catatan umum: {selectedHistory.generalNotes||"-"}</p></div><div className="border-t p-4 text-right"><Button onClick={()=>setSelectedHistory(null)}>Tutup</Button></div></section></div>}
