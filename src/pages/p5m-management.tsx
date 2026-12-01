@@ -27,6 +27,8 @@ export default function P5MManagement() {
   const [saving, setSaving] = useState(false);
   const [importing, setImporting] = useState(false);
   const [error, setError] = useState("");
+  const [schedulePage, setSchedulePage] = useState(1);
+  const schedulePageSize = 10;
 
   async function load() {
     const data = await customFetch<Schedule[]>("/api/p5m/schedules?from=2026-01-01&to=2027-12-31", { responseType: "json", credentials: "include" });
@@ -35,6 +37,8 @@ export default function P5MManagement() {
   useEffect(() => { load().catch(e => setError(e instanceof Error ? e.message : "Gagal memuat jadwal P5M.")).finally(() => setLoading(false)); }, []);
 
   function resetForm() { setForm(blank); setEditingId(""); setError(""); }
+  const totalSchedulePages = Math.max(1, Math.ceil(schedules.length / schedulePageSize));
+  const visibleSchedules = schedules.slice((schedulePage - 1) * schedulePageSize, schedulePage * schedulePageSize);
   async function editSchedule(schedule: Schedule) {
     setError("");
     try {
@@ -233,7 +237,8 @@ export default function P5MManagement() {
 
     <section className="space-y-3">
       <div className="flex items-center justify-between"><h2 className="font-semibold">Daftar Tema Plan</h2><span className="text-xs text-muted-foreground">{schedules.filter(s => s.status !== "archived").length} jadwal aktif</span></div>
-      {loading ? <p className="text-sm text-muted-foreground">Memuat jadwal...</p> : schedules.length === 0 ? <div className="rounded-lg border p-5 text-sm text-muted-foreground">Belum ada jadwal P5M.</div> : <div className="overflow-x-auto rounded-lg border bg-card"><table className="w-full min-w-[760px] text-sm"><thead className="bg-muted/60 text-left"><tr><th className="p-3">Tanggal</th><th className="p-3">Tema Plan</th><th className="p-3">Status Data</th><th className="p-3 text-right">Aksi</th></tr></thead><tbody className="divide-y">{schedules.map(schedule => <tr key={schedule.id}><td className="p-3 whitespace-nowrap">{new Date(`${schedule.scheduleDate}T00:00:00`).toLocaleDateString("id-ID",{day:"2-digit",month:"short",year:"numeric"})}</td><td className="p-3 font-medium">{schedule.items?.[0]?.activityTitle ?? schedule.title}</td><td className="p-3"><span className={schedule.status === "archived" ? "text-muted-foreground" : "text-emerald-700"}>{schedule.status === "archived" ? "Diarsipkan" : "Aktif"}</span></td><td className="p-3 text-right"><div className="flex justify-end gap-2"><Button size="sm" variant="outline" disabled={schedule.status === "archived"} onClick={() => editSchedule(schedule)}>Ubah</Button><Button size="sm" variant="ghost" disabled={schedule.status === "archived"} onClick={() => void archive(schedule)}>Arsipkan</Button></div></td></tr>)}</tbody></table></div>}
+      {loading ? <p className="text-sm text-muted-foreground">Memuat jadwal...</p> : schedules.length === 0 ? <div className="rounded-lg border p-5 text-sm text-muted-foreground">Belum ada jadwal P5M.</div> : <div className="overflow-x-auto rounded-lg border bg-card"><table className="w-full min-w-[760px] text-sm"><thead className="bg-muted/60 text-left"><tr><th className="p-3">Tanggal</th><th className="p-3">Tema Plan</th><th className="p-3">Status Data</th><th className="p-3 text-right">Aksi</th></tr></thead><tbody className="divide-y">{visibleSchedules.map(schedule => <tr key={schedule.id}><td className="p-3 whitespace-nowrap">{new Date(`${schedule.scheduleDate}T00:00:00`).toLocaleDateString("id-ID",{day:"2-digit",month:"short",year:"numeric"})}</td><td className="p-3 font-medium">{schedule.items?.[0]?.activityTitle ?? schedule.title}</td><td className="p-3"><span className={schedule.status === "archived" ? "text-muted-foreground" : "text-emerald-700"}>{schedule.status === "archived" ? "Diarsipkan" : "Aktif"}</span></td><td className="p-3 text-right"><div className="flex justify-end gap-2"><Button size="sm" variant="outline" disabled={schedule.status === "archived"} onClick={() => editSchedule(schedule)}>Ubah</Button><Button size="sm" variant="ghost" disabled={schedule.status === "archived"} onClick={() => void archive(schedule)}>Arsipkan</Button></div></td></tr>)}</tbody></table></div>}
+      {!loading && schedules.length > schedulePageSize && <div className="flex items-center justify-between gap-3 text-sm"><span className="text-muted-foreground">Menampilkan {(schedulePage - 1) * schedulePageSize + 1}–{Math.min(schedulePage * schedulePageSize, schedules.length)} dari {schedules.length} jadwal</span><div className="flex gap-2"><Button size="sm" variant="outline" disabled={schedulePage <= 1} onClick={() => setSchedulePage(page => Math.max(1, page - 1))}>Sebelumnya</Button><span className="self-center text-muted-foreground">Halaman {schedulePage}/{totalSchedulePages}</span><Button size="sm" variant="outline" disabled={schedulePage >= totalSchedulePages} onClick={() => setSchedulePage(page => Math.min(totalSchedulePages, page + 1))}>Berikutnya</Button></div></div>}
     </section>
   </main>;
 }
