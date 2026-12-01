@@ -18,6 +18,14 @@ const today = () => {
   return [d.getFullYear(), String(d.getMonth()+1).padStart(2,"0"), String(d.getDate()).padStart(2,"0")].join("-");
 };
 
+const formatPeriodDate = (value: string) => {
+  if (!value) return "—";
+  const [year, month, day] = value.split("-").map(Number);
+  if (!year || !month || !day) return value;
+  return new Intl.DateTimeFormat("id-ID", { day: "numeric", month: "long", year: "numeric" })
+    .format(new Date(year, month - 1, day));
+};
+
 export default function P5MMonitoring() {
   const { role, isAuthenticated } = useAuth();
   const [reports, setReports] = useState<Report[]>([]);
@@ -67,7 +75,7 @@ export default function P5MMonitoring() {
       <div className="absolute -right-10 -top-16 h-56 w-56 rounded-full bg-blue-500/15 blur-3xl"/>
       <div className="relative flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div><div className="mb-3 inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-3 py-1 text-xs text-blue-100"><Activity className="h-3.5 w-3.5"/> ZERO HARM 2.0 · SAFETY PERFORMANCE</div><h1 className="text-2xl font-bold tracking-tight sm:text-3xl">Monitoring Laporan P5M</h1><p className="mt-2 max-w-xl text-sm text-slate-300">Pantau kepatuhan pelaksanaan tema, identitas pengawas, dan tren laporan berdasarkan periode operasional.</p></div>
-        <div className="flex items-center gap-2 text-sm text-slate-300"><CalendarDays className="h-4 w-4"/> Periode laporan</div>
+        <div className="flex items-center gap-2 rounded-xl border border-white/15 bg-white/10 px-3 py-2 text-sm text-white shadow-sm"><CalendarDays className="h-4 w-4 shrink-0 text-blue-200"/><span className="flex flex-col"><span className="text-[10px] uppercase tracking-wider text-blue-200">Periode laporan</span><span className="font-semibold">{formatPeriodDate(from)} – {formatPeriodDate(to)}</span></span></div>
       </div>
     </header>
     <section className="grid gap-4 rounded-2xl border bg-card p-5 shadow-sm sm:grid-cols-3">
