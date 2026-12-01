@@ -12,6 +12,7 @@ type Questionnaire = { id: string; title: string; description?: string | null; c
 type Answer = { answerBoolean?: boolean; answerText?: string; answerNumber?: number; selectedOptionIds?: string[]; note?: string };
 type Submission = { id: string; nik: string; eventDate: string; shift: "DAY" | "NIGHT"; category: string; submittedAt: string; totalScore: number; fatigueStatus: string; answers: Answer[] };
 const statusLabel = (status: string) => status === "AMAN_BEKERJA" ? "Aman Bekerja" : status === "PENGAWASAN_PRIBADI" ? "Di Bawah Pengawasan Pribadi" : status === "PENGAWASAN_PENGAWAS" ? "Di Bawah Pengawasan Pengawas" : "Tidak Dapat Bekerja";
+const formatDate = (value: string) => { const [y,m,d] = value.slice(0,10).split("-").map(Number); return new Date(y,m-1,d).toLocaleDateString("id-ID",{day:"2-digit",month:"long",year:"numeric"}); };
 const statusTone = (status: string) => status === "AMAN_BEKERJA" ? "border-emerald-200 bg-emerald-50 text-emerald-800" : status === "PENGAWASAN_PRIBADI" ? "border-amber-200 bg-amber-50 text-amber-800" : status === "PENGAWASAN_PENGAWAS" ? "border-orange-200 bg-orange-50 text-orange-800" : "border-rose-200 bg-rose-50 text-rose-800";
 
 export default function FTW() {
