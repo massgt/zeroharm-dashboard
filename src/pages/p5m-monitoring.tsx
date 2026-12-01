@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Eye, X, FileSpreadsheet, CalendarDays, ClipboardCheck, AlertTriangle, TrendingUp, Activity } from "lucide-react";
 
 type ReportItem = { id: string; scheduleItemId: string; planTitle: string; isCompliant: boolean; actualTitle?: string | null; notes?: string | null };
-type ReportsResponse = { data: Report[]; total: number; page: number; pageSize: number; totalPages: number; summary: { totalItems: number; compliant: number; nonCompliant: number }; trend: Array<{ date: string; percent: number }> };
+type ReportsResponse = { data: Report[]; total: number; page: number; pageSize: number; totalPages: number; summary: { totalItems: number; compliant: number; nonCompliant: number }; trend: Array<{ date: string; percent: number }>; supervisors: Array<{ nik: string; name: string }> };
 type Report = {
   id: string; scheduleId: string; scheduleDate: string; scheduleTitle: string; shift: string;
   submittedAt: string; lateReason?: string | null; generalNotes?: string | null;
@@ -25,6 +25,7 @@ export default function P5MMonitoring() {
   const [totalPages, setTotalPages] = useState(0);
   const [summary, setSummary] = useState({ totalItems: 0, compliant: 0, nonCompliant: 0 });
   const [trend, setTrend] = useState<Array<{date:string;percent:number}>>([]);
+  const [supervisors, setSupervisors] = useState<Array<{nik:string;name:string}>>([]);
   const [page, setPage] = useState(1);
   const pageSize = 10;
   const [from, setFrom] = useState(today());
@@ -43,7 +44,7 @@ export default function P5MMonitoring() {
       if (nik !== "ALL") params.set("nik", nik);
       params.set("page", String(page)); params.set("pageSize", String(pageSize));
       const result = await customFetch<ReportsResponse>(`/api/p5m/reports?${params.toString()}`, { responseType: "json", credentials: "include" });
-      setReports(result.data); setTotalReports(result.total); setTotalPages(result.totalPages); setSummary(result.summary); setTrend(result.trend);
+      setReports(result.data); setTotalReports(result.total); setTotalPages(result.totalPages); setSummary(result.summary); setTrend(result.trend); setSupervisors(result.supervisors);
     } catch (e) { setError(e instanceof Error ? e.message : "Gagal memuat monitoring P5M."); }
     finally { setLoading(false); }
   }
@@ -73,7 +74,7 @@ export default function P5MMonitoring() {
       <label className="text-sm">Dari tanggal<input type="date" className="mt-1 h-10 w-full rounded-md border bg-background px-3" value={from} onChange={e=>{setFrom(e.target.value);setPage(1)}}/></label>
       <label className="text-sm">Sampai tanggal<input type="date" className="mt-1 h-10 w-full rounded-md border bg-background px-3" value={to} onChange={e=>{setTo(e.target.value);setPage(1)}}/></label>
       <label className="text-sm">Shift<select className="mt-1 h-10 w-full rounded-md border bg-background px-3" value={shift} onChange={e=>{setShift(e.target.value);setPage(1)}}><option value="ALL">Semua Shift</option><option value="DAY">Shift 1</option><option value="NIGHT">Shift 2</option><option value="MOBILE">Tim Mobile</option></select></label>
-      <label className="text-sm sm:col-span-3">Pengawas<select className="mt-1 h-10 w-full rounded-md border bg-background px-3" value={nik} onChange={e=>{setNik(e.target.value);setPage(1)}}><option value="ALL">Semua Pengawas</option>{[...new Map(reports.filter(r=>r.nik).map(r=>[r.nik!,r.supervisorName])).entries()].map(([n,name])=><option key={n} value={n}>{n} — {name}</option>)}</select></label>
+      <label className="text-sm sm:col-span-3">Pengawas<select className="mt-1 h-10 w-full rounded-md border bg-background px-3" value={nik} onChange={e=>{setNik(e.target.value);setPage(1)}}><option value="ALL">Semua Pengawas</option>{supervisors.map(person=><option key={person.nik} value={person.nik}>{person.nik} — {person.name}</option>)}</select></label>
       <div className="sm:col-span-3 flex flex-wrap items-center justify-between gap-3"><p className="text-xs text-muted-foreground">Filter diterapkan pada ringkasan, grafik, tabel, dan file export.</p><div className="flex gap-2"><Button onClick={()=>{if(page!==1)setPage(1);else void load()}} disabled={loading}>{loading?"Memuat...":"Terapkan Filter"}</Button><a href={`/api/p5m/reports/export?${exportParams.toString()}`} className="inline-flex h-9 items-center gap-2 rounded-md border border-emerald-700/30 bg-emerald-600 px-3 text-sm font-medium text-white shadow-sm transition-colors hover:bg-emerald-700"><FileSpreadsheet className="h-4 w-4"/> Export Excel</a></div></div>
     </section>
     {error && <p className="text-sm text-destructive">{error}</p>}
