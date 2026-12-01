@@ -23,6 +23,7 @@ export default function P5MMonitoring() {
   const [from, setFrom] = useState(today());
   const [to, setTo] = useState(today());
   const [shift, setShift] = useState("ALL");
+  const [nik, setNik] = useState("ALL");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [selected, setSelected] = useState<Report | null>(null);
@@ -32,6 +33,7 @@ export default function P5MMonitoring() {
     try {
       const params = new URLSearchParams({ from, to });
       if (shift !== "ALL") params.set("shift", shift);
+      if (nik !== "ALL") params.set("nik", nik);
       const result = await customFetch<Report[]>(`/api/p5m/reports?${params.toString()}`, { responseType: "json", credentials: "include" });
       setReports(result);
     } catch (e) { setError(e instanceof Error ? e.message : "Gagal memuat monitoring P5M."); }
@@ -61,6 +63,7 @@ export default function P5MMonitoring() {
       <label className="text-sm">Dari tanggal<input type="date" className="mt-1 h-10 w-full rounded-md border bg-background px-3" value={from} onChange={e=>setFrom(e.target.value)}/></label>
       <label className="text-sm">Sampai tanggal<input type="date" className="mt-1 h-10 w-full rounded-md border bg-background px-3" value={to} onChange={e=>setTo(e.target.value)}/></label>
       <label className="text-sm">Shift<select className="mt-1 h-10 w-full rounded-md border bg-background px-3" value={shift} onChange={e=>setShift(e.target.value)}><option value="ALL">Semua Shift</option><option value="DAY">Shift 1</option><option value="NIGHT">Shift 2</option></select></label>
+      <label className="text-sm sm:col-span-3">Pengawas<select className="mt-1 h-10 w-full rounded-md border bg-background px-3" value={nik} onChange={e=>setNik(e.target.value)}><option value="ALL">Semua Pengawas</option>{[...new Map(reports.filter(r=>r.nik).map(r=>[r.nik!,r.supervisorName])).entries()].map(([n,name])=><option key={n} value={n}>{n} — {name}</option>)}</select></label>
       <div className="sm:col-span-3"><Button onClick={()=>void load()} disabled={loading}>{loading?"Memuat...":"Terapkan Filter"}</Button></div>
     </section>
     {error && <p className="text-sm text-destructive">{error}</p>}
