@@ -27,11 +27,6 @@ export default function P5MMonitoring() {
   const [trend, setTrend] = useState<Array<{date:string;percent:number}>>([]);
   const [page, setPage] = useState(1);
   const pageSize = 10;
-  const [totalReports, setTotalReports] = useState(0);
-  const [totalPages, setTotalPages] = useState(0);
-  const [summary, setSummary] = useState({ totalItems: 0, compliant: 0, nonCompliant: 0 });
-  const [page, setPage] = useState(1);
-  const pageSize = 10;
   const [from, setFrom] = useState(today());
   const [to, setTo] = useState(today());
   const [shift, setShift] = useState("ALL");
@@ -46,7 +41,6 @@ export default function P5MMonitoring() {
       const params = new URLSearchParams({ from, to });
       if (shift !== "ALL") params.set("shift", shift);
       if (nik !== "ALL") params.set("nik", nik);
-      params.set("page", String(page)); params.set("pageSize", String(pageSize));
       params.set("page", String(page)); params.set("pageSize", String(pageSize));
       const result = await customFetch<ReportsResponse>(`/api/p5m/reports?${params.toString()}`, { responseType: "json", credentials: "include" });
       setReports(result.data); setTotalReports(result.total); setTotalPages(result.totalPages); setSummary(result.summary); setTrend(result.trend);
