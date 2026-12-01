@@ -27,6 +27,12 @@ function AdminRoute({ component: Component }: { component: ComponentType }) {
   return isAdmin ? <Component /> : <Redirect to="/" />;
 }
 
+function P5MMonitoringRoute({ component: Component }: { component: ComponentType }) {
+  const { role, loading } = useAuth();
+  if (loading) return <div className="p-8 text-sm text-muted-foreground">Memeriksa sesi...</div>;
+  return ["admin", "pjo"].includes(role) ? <Component /> : <Redirect to="/" />;
+}
+
 function Router() {
   const { mustChangePassword, loading } = useAuth();
   const [location] = useLocation();
@@ -37,7 +43,7 @@ function Router() {
       <Route path="/login" component={Login} />
       <Route path="/ftw" component={FTW} />
       <Route path="/p5m" component={P5M} />
-      <Route path="/p5m/monitoring"><AdminRoute component={P5MMonitoring} /></Route>
+      <Route path="/p5m/monitoring"><P5MMonitoringRoute component={P5MMonitoring} /></Route>
       <Route path="/management/p5m"><AdminRoute component={P5MManagement} /></Route>
       <Route path="/upload">
         <AdminRoute component={UploadData} />
