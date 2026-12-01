@@ -39,6 +39,11 @@ export default function P5M() {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
   const [selectedHistory, setSelectedHistory] = useState<HistoryReport | null>(null);
+  const [scheduleListOpen, setScheduleListOpen] = useState(false);
+  const [scheduleList, setScheduleList] = useState<Schedule[]>([]);
+  const [scheduleListPage, setScheduleListPage] = useState(1);
+  const [scheduleListLoading, setScheduleListLoading] = useState(false);
+  const scheduleListPageSize = 10;
 
   async function loadForDate(selectedDate: string) {
     setLoading(true); setError(""); setDetail(null); setConflictLock(null);
@@ -60,6 +65,22 @@ export default function P5M() {
     if (!isAuthenticated || !canReport) { setLoading(false); return; }
     void loadForDate(date);
   }, [isAuthenticated, role, date, historyPage]);
+
+  async function openScheduleList() {
+    setScheduleListOpen(true);
+    setScheduleListPage(1);
+    if (scheduleList.length) return;
+    setScheduleListLoading(true);
+    try {
+      const rows = await customFetch<Schedule[]>("/api/p5m/schedules?from=2026-01-01&to=2027-12-31", { responseType: "json", credentials: "include" });
+      setScheduleList(rows.filter(row => row.status !== "archived"));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Gagal memuat daftar tema P5M.");
+      setScheduleListOpen(false);
+    } finally {
+      setScheduleListLoading(false);
+    }
+  }
 
   async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -90,6 +111,7 @@ export default function P5M() {
       <div><label className="mb-1 block text-sm font-medium">Tanggal P5M</label><Input type="date" value={date} onChange={e=>setDate(e.target.value)}/><p className="mt-1 text-xs text-muted-foreground">Default mengikuti tanggal hari ini.</p></div>
       <div><label className="mb-1 block text-sm font-medium">Shift</label><select className="h-10 w-full rounded-md border bg-background px-3 text-sm" value={shift} onChange={e=>{const next=e.target.value as "DAY"|"NIGHT"|"MOBILE";setShift(next);setConflictLock(detail?.shiftLocks?.find(lock=>lock.shift===next)??null)}}><option value="DAY">Shift 1</option><option value="NIGHT">Shift 2</option><option value="MOBILE">Tim Mobile</option></select></div>
     </section>
+    <div className="flex justify-end"><Button type="button" variant="outline" size="sm" onClick={() => void openScheduleList()}>Lihat Jadwal Tema P5M</Button></div>
     {loading ? <p className="text-sm text-muted-foreground">Memuat jadwal dan riwayat...</p> : !detail ? <div className="rounded-lg border p-5 text-sm text-muted-foreground">Belum ada jadwal P5M yang dipublikasikan untuk tanggal {date}.</div> : <>
       {detail.notes && <p className="text-sm text-muted-foreground">{detail.notes}</p>}
       <form onSubmit={submit} className="space-y-4">
@@ -112,6 +134,7 @@ export default function P5M() {
       <div className="overflow-x-auto rounded-lg border"><table className="w-full min-w-[680px] text-sm"><thead className="bg-muted/50"><tr>{["Tanggal & Shift","NIK Pengawas","Nama Pengawas","Sesuai","Tidak sesuai","Detail"].map(x=><th key={x} className="px-3 py-3 text-left">{x}</th>)}</tr></thead><tbody>{history.map(r=><tr key={r.id} className="border-t"><td className="px-3 py-3">{r.scheduleDate} · {r.shift==="DAY"?"Shift 1":r.shift==="NIGHT"?"Shift 2":"Tim Mobile"}</td><td className="px-3 py-3">{r.nik??"-"}</td><td className="px-3 py-3">{r.supervisorName}</td><td className="px-3 py-3 text-emerald-700">{r.compliantCount}</td><td className="px-3 py-3 text-red-600">{r.nonCompliantCount}</td><td className="px-3 py-3"><Button size="icon" variant="outline" aria-label="Lihat detail" onClick={()=>setSelectedHistory(r)}><Eye className="h-4 w-4"/></Button></td></tr>)}{!history.length&&<tr><td colSpan={6} className="px-3 py-6 text-center text-muted-foreground">Belum ada riwayat laporan untuk tanggal ini.</td></tr>}</tbody></table></div>
       {historyTotal > historyPageSize && <div className="flex items-center justify-between gap-3 text-sm"><span className="text-muted-foreground">Halaman {historyPage} dari {Math.ceil(historyTotal/historyPageSize)}</span><div className="flex gap-2"><Button variant="outline" size="sm" disabled={historyPage<=1 || loading} onClick={()=>setHistoryPage(p=>Math.max(1,p-1))}>Sebelumnya</Button><Button variant="outline" size="sm" disabled={historyPage>=Math.ceil(historyTotal/historyPageSize) || loading} onClick={()=>setHistoryPage(p=>p+1)}>Berikutnya</Button></div></div>}
     </section>
+    {scheduleListOpen && <div className="fixed inset-0 z-[105] flex items-center justify-center bg-black/50 p-4" onMouseDown={e=>{if(e.target===e.currentTarget)setScheduleListOpen(false);}}><section role="dialog" aria-modal="true" aria-labelledby="p5m-schedule-list-title" className="flex max-h-[85vh] w-full max-w-2xl flex-col overflow-hidden rounded-xl border bg-background shadow-xl"><header className="flex items-center justify-between border-b p-4"><div><h2 id="p5m-schedule-list-title" className="text-lg font-semibold">Daftar Jadwal Tema P5M</h2><p className="text-sm text-muted-foreground">Tema Plan berdasarkan tanggal pelaksanaan</p></div><Button type="button" size="icon" variant="ghost" aria-label="Tutup" onClick={()=>setScheduleListOpen(false)}><X className="h-4 w-4"/></Button></header><div className="min-h-0 flex-1 overflow-y-auto p-4">{scheduleListLoading?<p className="py-8 text-center text-sm text-muted-foreground">Memuat daftar jadwal...</p>:scheduleList.length===0?<p className="py-8 text-center text-sm text-muted-foreground">Belum ada jadwal P5M.</p>:<div className="overflow-x-auto rounded-lg border"><table className="w-full min-w-[480px] text-sm"><thead className="bg-muted/50"><tr><th className="p-3 text-left">Tanggal</th><th className="p-3 text-left">Tema Plan</th></tr></thead><tbody>{scheduleList.slice((scheduleListPage-1)*scheduleListPageSize,scheduleListPage*scheduleListPageSize).map(row=><tr key={row.id} className="border-t"><td className="whitespace-nowrap p-3">{new Date(row.scheduleDate+"T00:00:00").toLocaleDateString("id-ID",{day:"2-digit",month:"long",year:"numeric"})}</td><td className="p-3">{row.items?.map(item=>item.activityTitle).join(" · ")||"Tema belum diisi"}</td></tr>)}</tbody></table></div>}</div>{scheduleList.length>scheduleListPageSize&&<footer className="flex items-center justify-between gap-3 border-t p-3 text-sm"><span className="text-muted-foreground">Halaman {scheduleListPage} dari {Math.ceil(scheduleList.length/scheduleListPageSize)}</span><div className="flex gap-2"><Button size="sm" variant="outline" disabled={scheduleListPage<=1} onClick={()=>setScheduleListPage(page=>Math.max(1,page-1))}>Sebelumnya</Button><Button size="sm" variant="outline" disabled={scheduleListPage>=Math.ceil(scheduleList.length/scheduleListPageSize)} onClick={()=>setScheduleListPage(page=>Math.min(Math.ceil(scheduleList.length/scheduleListPageSize),page+1))}>Berikutnya</Button></div></footer>}</section></div>}
     {conflictLock && <div className="fixed inset-0 z-[110] flex items-center justify-center bg-black/55 p-4"><section role="alertdialog" aria-modal="true" className="w-full max-w-md rounded-xl border bg-background p-5 shadow-2xl"><div className="mb-3 flex h-11 w-11 items-center justify-center rounded-full bg-amber-100 text-amber-800 dark:bg-amber-950/50 dark:text-amber-300"><X className="h-5 w-5"/></div><h2 className="text-lg font-semibold">Laporan P5M sudah dibuat</h2><p className="mt-2 text-sm text-muted-foreground">Tanggal {date} untuk {conflictLock.shift==="DAY"?"Shift 1":conflictLock.shift==="NIGHT"?"Shift 2":"Tim Mobile"} sudah dilaporkan oleh:</p><div className="mt-3 rounded-lg bg-muted/50 p-3"><p className="font-semibold">{conflictLock.supervisorName}</p><p className="text-sm text-muted-foreground">NIK: {conflictLock.nik ?? "—"}</p><p className="mt-1 text-sm">Waktu: {new Date(conflictLock.submittedAt).toLocaleString("id-ID")}</p><p className="text-sm">Tema: {conflictLock.actualTitle || "Tema aktual belum tersedia"}</p></div><p className="mt-3 text-sm text-muted-foreground">Untuk mencegah data ganda, laporan kedua pada tanggal dan shift yang sama tidak dapat dikirim.</p><div className="mt-5 flex justify-end"><Button onClick={()=>setConflictLock(null)}>Mengerti</Button></div></section></div>}
     {selectedHistory&&<div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/50 p-4" onMouseDown={e=>{if(e.target===e.currentTarget)setSelectedHistory(null);}}><section role="dialog" aria-modal="true" className="max-h-[90vh] w-full max-w-xl overflow-y-auto rounded-xl bg-background shadow-xl"><div className="flex items-center justify-between border-b p-4"><div><h2 className="font-semibold">Detail Riwayat P5M</h2><p className="text-xs text-muted-foreground">{selectedHistory.scheduleDate} · {selectedHistory.shift==="DAY"?"Shift 1":selectedHistory.shift==="NIGHT"?"Shift 2":"Tim Mobile"}</p></div><Button variant="ghost" size="icon" onClick={()=>setSelectedHistory(null)}><X className="h-4 w-4"/></Button></div><div className="space-y-4 p-4"><div className="grid gap-2 sm:grid-cols-2"><p className="text-sm">NIK: <b>{selectedHistory.nik??"-"}</b></p><p className="text-sm">Nama: <b>{selectedHistory.supervisorName}</b></p><p className="text-sm">Waktu: <b>{new Date(selectedHistory.submittedAt).toLocaleString("id-ID")}</b></p></div>{selectedHistory.items.map((it,i)=><div key={it.id} className="rounded-lg border p-3 text-sm space-y-1"><b>{i+1}. {it.planTitle}</b><p>Status: {it.isCompliant?"Sesuai":"Tidak sesuai"}</p><p>Tema aktual: {it.actualTitle||it.planTitle||"-"}</p><p>Keterangan: {it.notes||"-"}</p></div>)}<p className="text-sm">Alasan keterlambatan: {selectedHistory.lateReason||"-"}</p><p className="text-sm">Catatan umum: {selectedHistory.generalNotes||"-"}</p></div><div className="border-t p-4 text-right"><Button onClick={()=>setSelectedHistory(null)}>Tutup</Button></div></section></div>}
   </main>;
