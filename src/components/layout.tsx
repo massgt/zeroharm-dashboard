@@ -26,7 +26,7 @@ import CompanyLogoExpanded from "../assets/LogoMVM2.png";
 import userLogo from "@/assets/user.png";
 
 export function Layout({ children }: { children: React.ReactNode }) {
-	const [location] = useLocation();
+	const [location, setLocation] = useLocation();
 	const [sidebarOpen, setSidebarOpen] = useState(false);
 	const [profileOpen, setProfileOpen] = useState(false);
 	const { isAdmin, isAuthenticated, role, nik, displayName, jabatan, logout } = useAuth();
@@ -35,6 +35,9 @@ export function Layout({ children }: { children: React.ReactNode }) {
 	const handleLogout = async () => {
 		try {
 			await logout();
+			setProfileOpen(false);
+			setSidebarOpen(false);
+			setLocation("/");
 			toast({
 				title: "Logout berhasil",
 				description: "Anda telah keluar dari sesi pengguna.",
