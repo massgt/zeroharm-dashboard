@@ -28,7 +28,8 @@ import userLogo from "@/assets/user.png";
 export function Layout({ children }: { children: React.ReactNode }) {
 	const [location] = useLocation();
 	const [sidebarOpen, setSidebarOpen] = useState(false);
-	const { isAdmin, isAuthenticated, role, logout } = useAuth();
+	const [profileOpen, setProfileOpen] = useState(false);
+	const { isAdmin, isAuthenticated, role, nik, displayName, jabatan, logout } = useAuth();
 	const { toast } = useToast();
 
 	const handleLogout = async () => {
@@ -250,9 +251,7 @@ ${sidebarOpen ? "translate-x-0" : "-translate-x-full"}
 
 					{/* Navigation items */}
 					{navItems.map((item) => {
-						const isActive =
-							location === item.href ||
-							(item.href !== "/" && location.startsWith(item.href));
+						const isActive = location === item.href;
 
 						return (
 							<div key={item.href} className="contents">
