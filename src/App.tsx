@@ -17,6 +17,7 @@ import Login from "@/pages/login";
 import FTW from "@/pages/ftw";
 import P5M from "@/pages/p5m";
 import P5MManagement from "@/pages/p5m-management";
+import P5MMonitoring from "@/pages/p5m-monitoring";
 
 const queryClient = new QueryClient();
 
@@ -36,6 +37,7 @@ function Router() {
       <Route path="/login" component={Login} />
       <Route path="/ftw" component={FTW} />
       <Route path="/p5m" component={P5M} />
+      <Route path="/p5m/monitoring"><AdminRoute component={P5MMonitoring} /></Route>
       <Route path="/management/p5m"><AdminRoute component={P5MManagement} /></Route>
       <Route path="/upload">
         <AdminRoute component={UploadData} />
