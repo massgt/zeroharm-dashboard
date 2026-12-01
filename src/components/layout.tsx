@@ -390,10 +390,10 @@ ${sidebarOpen ? "translate-x-0" : "-translate-x-full"}
                 duration-200
               "
 						>
-							<div className="text-sm font-medium truncate">{isAdmin ? "Administrator" : role === "pjo" ? "PJO" : role === "supervisor" ? "Pengawas" : role === "worker" ? "Crew" : "Viewer"}</div>
+							<div className="text-sm font-medium truncate">{displayName}</div>
 
 							<div className="text-xs text-sidebar-foreground/60 truncate">
-								{isAdmin ? "Akses penuh" : role === "worker" ? "Isi FTW · Riwayat sendiri" : ["pjo", "supervisor"].includes(role) ? "Monitoring · Isi P5M & FTW" : "Akses baca saja"}
+								{jabatan} · {nik ?? "—"}
 							</div>
 						</div>
 					</div>
@@ -545,9 +545,16 @@ ${sidebarOpen ? "translate-x-0" : "-translate-x-full"}
 							<Settings className="h-5 w-5" />
 						</Button>
 						{isAuthenticated ? (
-							<Button variant="outline" size="sm" onClick={() => void handleLogout()} className="gap-2">
-								<LogOut className="h-4 w-4" /><span className="hidden sm:inline">Logout</span>
-							</Button>
+							<div className="relative flex items-center gap-2">
+								<span className="hidden text-sm text-muted-foreground lg:inline">Halo, <b className="text-foreground">{displayName}</b></span>
+								<Button variant="ghost" size="icon" aria-label="Buka profil pengguna" aria-expanded={profileOpen} onClick={() => setProfileOpen(open => !open)} className="rounded-full p-0">
+									<Avatar className="h-9 w-9 border"><img src={userLogo} alt="Profil pengguna" className="h-full w-full object-cover"/></Avatar>
+								</Button>
+								{profileOpen && <div className="absolute right-0 top-12 z-50 w-64 rounded-xl border bg-card p-3 shadow-xl">
+									<div className="border-b pb-3"><p className="font-semibold">{displayName}</p><p className="text-xs text-muted-foreground">{jabatan}</p><p className="mt-1 text-xs text-muted-foreground">NIK: {nik ?? "—"}</p></div>
+									<Button variant="ghost" className="mt-2 w-full justify-start gap-2 text-destructive hover:text-destructive" onClick={() => { setProfileOpen(false); void handleLogout(); }}><LogOut className="h-4 w-4"/>Logout</Button>
+								</div>}
+							</div>
 						) : (
 							<Link href="/login" className="inline-flex h-9 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-md border border-input bg-background px-2.5 text-xs font-semibold shadow-sm transition-colors hover:bg-accent hover:text-accent-foreground sm:gap-2 sm:px-3 sm:text-sm">
 								<LogIn className="h-4 w-4" /><span>Login</span>
