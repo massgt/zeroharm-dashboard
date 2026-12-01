@@ -99,7 +99,7 @@ export default function FTW() {
           <div><label className="mb-1 block text-sm font-medium">Tanggal Pemeriksaan</label><Input type="date" value={eventDate} onChange={e => setEventDate(e.target.value)} required /></div>
           <div><label className="mb-1 block text-sm font-medium">Shift</label><select className="h-10 w-full rounded-md border bg-background px-3 text-sm" value={shift} onChange={e => setShift(e.target.value as "DAY" | "NIGHT")}><option value="DAY">Day Shift</option><option value="NIGHT">Night Shift</option></select></div>
         </div>
-        <p className="text-xs text-muted-foreground">Kategori: {form.category} · Terjawab: {answeredCount}/{requiredCount} pertanyaan wajib</p>
+        <p className="text-xs text-muted-foreground">Kategori: General · Terjawab: {answeredCount}/{requiredCount} pertanyaan wajib</p>
       </div>
       <form onSubmit={submit} className="space-y-4">
         {[...form.questions].sort((a,b) => a.sequenceNo-b.sequenceNo).map((q,index) => <section key={q.id} className="rounded-lg border bg-card p-4 space-y-3">
