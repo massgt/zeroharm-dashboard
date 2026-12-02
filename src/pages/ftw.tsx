@@ -145,8 +145,11 @@ export default function FTW() {
         <div aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10 overflow-hidden">
           <div className="absolute -right-12 -top-28 h-64 w-64 rounded-full bg-cyan-300/50 blur-3xl"/>
           <div className="absolute bottom-[-7rem] left-[38%] h-56 w-80 rounded-full bg-blue-300/35 blur-3xl"/>
-          <div className="absolute -right-8 top-[-35%] h-[175%] w-[42%] rotate-[-24deg] rounded-[48%] border border-white/10 bg-gradient-to-br from-white/10 to-transparent"/>
-          <div className="absolute right-[12%] top-[-45%] h-[190%] w-[20%] rotate-[-24deg] bg-gradient-to-b from-white/10 to-transparent"/>
+          <div className="absolute -right-8 top-[-35%] h-[175%] w-[42%] rotate-[-24deg] rounded-[48%] border border-white/15 bg-gradient-to-br from-white/12 via-white/5 to-transparent"/>
+          <div className="absolute right-[12%] top-[-45%] h-[190%] w-[20%] rotate-[-24deg] bg-gradient-to-b from-white/15 via-white/5 to-transparent"/>
+          <div className="absolute -left-[8%] top-[-75%] h-[250%] w-[17%] -rotate-[28deg] bg-gradient-to-r from-transparent via-white/[0.09] to-transparent"/>
+          <div className="absolute left-[34%] top-[-80%] h-[260%] w-[10%] -rotate-[28deg] bg-gradient-to-r from-transparent via-white/[0.12] to-transparent"/>
+          <div className="absolute right-[31%] top-[-70%] h-[240%] w-[8%] -rotate-[28deg] bg-gradient-to-r from-transparent via-white/[0.10] to-transparent"/>
         </div>
         <div className="relative z-10 max-w-[72%] sm:max-w-[70%]">
           <p className="text-[11px] font-bold uppercase tracking-[.2em] text-sky-100 sm:text-xs">Zero Harm 2.0 · Safety First</p>
