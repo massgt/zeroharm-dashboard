@@ -116,29 +116,46 @@ export default function P5M() {
   if (!isAuthenticated) return <div className="rounded-lg border p-6">Silakan login untuk mengakses P5M.</div>;
   if (!canReport) return <div className="rounded-lg border p-6">Akun Anda tidak memiliki akses P5M.</div>;
 
-  return <main className="mx-auto max-w-4xl space-y-5">
-    <header><h1 className="text-2xl font-bold">Pelaporan P5M</h1><p className="mt-1 text-sm text-muted-foreground">Pilih tanggal aktual dan shift, lalu lengkapi laporan pelaksanaan P5M.</p></header>
-    <section className="grid gap-3 rounded-lg border bg-card p-4 sm:grid-cols-2">
+  return <main className="mx-auto w-full max-w-5xl space-y-4 px-3 pb-6 sm:space-y-5 sm:px-5">
+    <header className="relative isolate min-h-[142px] overflow-hidden rounded-2xl bg-gradient-to-br from-sky-500 via-blue-600 to-indigo-800 px-4 py-4 text-white shadow-lg sm:min-h-[178px] sm:px-7 sm:py-6">
+      <div aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10 overflow-hidden">
+        <div className="absolute -right-10 -top-24 h-56 w-56 rounded-full bg-cyan-300/35 blur-3xl"/>
+        <div className="absolute bottom-[-8rem] left-[36%] h-56 w-72 rounded-full bg-blue-200/25 blur-3xl"/>
+        <div className="absolute -right-8 top-[-45%] h-[190%] w-[36%] rotate-[-25deg] rounded-[48%] border border-white/20 bg-gradient-to-br from-white/20 via-white/5 to-transparent"/>
+        <div className="absolute right-[17%] top-[-55%] h-[210%] w-[12%] -rotate-[25deg] bg-gradient-to-r from-transparent via-white/15 to-transparent"/>
+        <div className="absolute left-[42%] top-[-70%] h-[230%] w-[9%] -rotate-[25deg] bg-gradient-to-r from-transparent via-white/10 to-transparent"/>
+      </div>
+      <div className="relative z-10 max-w-[88%] sm:max-w-[78%]">
+        <p className="text-[9px] font-bold uppercase tracking-[.2em] text-sky-100 sm:text-[11px]">Zero Harm 2.0 · Safety First</p>
+        <h1 className="mt-1 text-xl font-extrabold tracking-tight sm:mt-2 sm:text-3xl">Pelaporan P5M</h1>
+        <p className="mt-1 max-w-xl text-[11px] leading-relaxed text-blue-50 sm:mt-2 sm:text-sm">Catat pelaksanaan tema P5M sesuai rencana, pastikan kesesuaian kegiatan, dan lengkapi keterangan dengan benar.</p>
+        <div className="mt-2 flex flex-wrap gap-1.5 text-[9px] sm:mt-3 sm:gap-2 sm:text-xs">
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-white/15 px-2.5 py-1.5 backdrop-blur-sm">✓ Pelaporan aktual</span>
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-white/15 px-2.5 py-1.5 backdrop-blur-sm">◎ Per shift operasional</span>
+        </div>
+      </div>
+    </header>
+    <section className="grid gap-3 rounded-xl border border-sky-100 bg-gradient-to-br from-white to-sky-50/80 p-3 shadow-sm sm:grid-cols-2 sm:rounded-2xl sm:p-5">
       <div><label className="mb-1 block text-sm font-medium">Tanggal P5M</label><Input type="date" value={date} onChange={e=>setDate(e.target.value)}/><p className="mt-1 text-xs text-muted-foreground">Default mengikuti tanggal hari ini.</p></div>
       <div><label className="mb-1 block text-sm font-medium">Shift</label><select className="h-10 w-full rounded-md border bg-background px-3 text-sm" value={shift} onChange={e=>{const next=e.target.value as "DAY"|"NIGHT"|"MOBILE";setShift(next);setConflictLock(detail?.shiftLocks?.find(lock=>lock.shift===next)??null)}}><option value="DAY">Shift 1</option><option value="NIGHT">Shift 2</option><option value="MOBILE">Tim Mobile</option></select></div>
     </section>
-    <div className="flex justify-end"><Button type="button" variant="outline" size="sm" onClick={() => void openScheduleList()}>Lihat Jadwal Tema P5M</Button></div>
+    <div className="flex justify-end"><Button type="button" variant="outline" size="sm" className="w-full border-blue-200 text-blue-700 hover:bg-blue-50 sm:w-auto" onClick={() => void openScheduleList()}>Lihat Jadwal Tema P5M</Button></div>
     {loading ? <p className="text-sm text-muted-foreground">Memuat jadwal dan riwayat...</p> : !detail ? <div className="rounded-lg border p-5 text-sm text-muted-foreground">Belum ada jadwal P5M yang dipublikasikan untuk tanggal {date}.</div> : <>
       {detail.notes && <p className="text-sm text-muted-foreground">{detail.notes}</p>}
       <form onSubmit={submit} className="space-y-4">
-        {detail.items.map((item,index)=><section key={item.id} className="space-y-3 rounded-lg border bg-card p-4">
+        {detail.items.map((item,index)=><section key={item.id} className={`space-y-3 rounded-xl border p-3 shadow-sm transition-colors sm:rounded-2xl sm:p-5 ${items[item.id]?.isCompliant === false ? "border-rose-200 bg-rose-50/60" : "border-emerald-200 bg-emerald-50/40"}`}>
           <div><p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Tema Plan</p><p className="font-medium">{index+1}. {item.activityTitle}</p>{item.activityDetail&&<p className="mt-1 text-sm text-muted-foreground">{item.activityDetail}</p>}</div>
           <div className="space-y-2"><p className="text-sm font-medium">Status pelaksanaan tema</p><div className="flex flex-wrap gap-4 text-sm">
             <label className="flex items-center gap-2"><input type="radio" name={item.id} checked={items[item.id]?.isCompliant===true} onChange={()=>setItems(old=>({...old,[item.id]:{...old[item.id],isCompliant:true,actualTitle:item.activityTitle}}))}/>Sesuai</label>
             <label className="flex items-center gap-2"><input type="radio" name={item.id} checked={items[item.id]?.isCompliant===false} onChange={()=>setItems(old=>({...old,[item.id]:{...old[item.id],isCompliant:false,actualTitle:""}}))}/>Tidak sesuai</label>
           </div></div>
-          <div className="rounded-md bg-muted/40 p-3 space-y-1"><p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Tema Aktual</p>{items[item.id]?.isCompliant===true?<p className="text-sm font-medium">{item.activityTitle}</p>:<Input placeholder="Ketik tema aktual yang disampaikan" value={items[item.id]?.actualTitle??""} onChange={e=>setItems(old=>({...old,[item.id]:{...old[item.id],actualTitle:e.target.value}}))} required/>}</div>
+          <div className={`rounded-lg p-3 space-y-1 ${items[item.id]?.isCompliant === false ? "bg-rose-100/70" : "bg-emerald-100/60"}`}><p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Tema Aktual</p>{items[item.id]?.isCompliant===true?<p className="text-sm font-medium">{item.activityTitle}</p>:<Input placeholder="Ketik tema aktual yang disampaikan" value={items[item.id]?.actualTitle??""} onChange={e=>setItems(old=>({...old,[item.id]:{...old[item.id],actualTitle:e.target.value}}))} required/>}</div>
           <Input placeholder="Keterangan (opsional)" value={items[item.id]?.notes??""} onChange={e=>setItems(old=>({...old,[item.id]:{...old[item.id],notes:e.target.value}}))}/>
         </section>)}
-        <section className="space-y-3 rounded-lg border bg-card p-4"><Input value={lateReason} onChange={e=>setLateReason(e.target.value)} placeholder="Alasan keterlambatan (wajib jika melaporkan tanggal sebelumnya)"/><Input value={notes} onChange={e=>setNotes(e.target.value)} placeholder="Catatan umum (opsional)"/></section>
+        <section className="space-y-3 rounded-xl border border-slate-200 bg-slate-50/80 p-3 shadow-sm sm:rounded-2xl sm:p-5"><Input value={lateReason} onChange={e=>setLateReason(e.target.value)} placeholder="Alasan keterlambatan (wajib jika melaporkan tanggal sebelumnya)"/><Input value={notes} onChange={e=>setNotes(e.target.value)} placeholder="Catatan umum (opsional)"/></section>
         {error&&<p role="alert" className="text-sm text-destructive">{error}</p>}
         {selectedShiftLock && <div role="alert" className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950 dark:border-amber-900 dark:bg-amber-950/30 dark:text-amber-100"><b>Laporan untuk tanggal dan shift ini sudah dibuat.</b><p className="mt-1">{selectedShiftLock.supervisorName} · NIK {selectedShiftLock.nik ?? "-"} · {new Date(selectedShiftLock.submittedAt).toLocaleString("id-ID")}</p><p className="mt-1">Tema: {selectedShiftLock.actualTitle || "Tema aktual belum tersedia"}</p></div>}
-        <Button type="submit" className="w-full" disabled={submitting || Boolean(selectedShiftLock)}>{submitting?"Mengirim...":"Kirim Laporan P5M"}</Button>
+        <Button type="submit" className="h-11 w-full bg-blue-600 hover:bg-blue-700" disabled={submitting || Boolean(selectedShiftLock)}>{submitting?"Mengirim...":"Kirim Laporan P5M"}</Button>
       </form>
     </>}
     <section className="space-y-2"><div className="flex items-center justify-between"><h2 className="font-semibold">Riwayat Laporan Saya</h2><span className="text-xs text-muted-foreground">{historyTotal} laporan</span></div>
