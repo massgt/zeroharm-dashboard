@@ -117,7 +117,7 @@ export default function P5M() {
   if (!canReport) return <div className="rounded-lg border p-6">Akun Anda tidak memiliki akses P5M.</div>;
 
   return <main className="mx-auto w-full max-w-5xl space-y-4 px-3 pb-6 sm:space-y-5 sm:px-5">
-    <header className="relative isolate min-h-[142px] overflow-hidden rounded-2xl bg-gradient-to-br from-sky-500 via-blue-600 to-indigo-800 px-4 py-4 text-white shadow-lg sm:min-h-[178px] sm:px-7 sm:py-6">
+    <header className="relative isolate min-h-[132px] overflow-hidden rounded-2xl bg-gradient-to-br from-sky-500 via-blue-600 to-indigo-800 px-3 py-3 text-white shadow-lg sm:min-h-[178px] sm:px-7 sm:py-6">
       <div aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10 overflow-hidden">
         <div className="absolute -right-10 -top-24 h-56 w-56 rounded-full bg-cyan-300/35 blur-3xl"/>
         <div className="absolute bottom-[-8rem] left-[36%] h-56 w-72 rounded-full bg-blue-200/25 blur-3xl"/>
@@ -128,14 +128,14 @@ export default function P5M() {
       <img
         src="/images/p5m/p5m-header-mascot.png"
         alt="Maskot Minergo untuk pelaporan P5M"
-        className="pointer-events-none absolute bottom-0 right-1 z-0 h-[88%] w-[34%] max-w-[132px] select-none object-contain object-bottom drop-shadow-xl sm:right-4 sm:h-[108%] sm:w-[31%] sm:max-w-[230px]"
+        className="pointer-events-none absolute bottom-0 right-1 z-0 h-[94%] w-[29%] max-w-[104px] select-none object-contain object-bottom drop-shadow-xl sm:right-4 sm:h-[108%] sm:w-[31%] sm:max-w-[230px]"
       />
-      <div className="relative z-10 max-w-[72%] sm:max-w-[70%]">
+      <div className="relative z-10 max-w-[76%] sm:max-w-[70%]">
         <p className="text-[9px] font-bold uppercase tracking-[.2em] text-sky-100 sm:text-[11px]">Zero Harm 2.0 · Safety First</p>
-        <h1 className="mt-1 text-xl font-extrabold tracking-tight sm:mt-2 sm:text-3xl">Pelaporan P5M</h1>
-        <p className="mt-1 max-w-xl text-[11px] leading-relaxed text-blue-50 sm:mt-2 sm:text-sm">Catat pelaksanaan tema P5M sesuai rencana, pastikan kesesuaian kegiatan, dan lengkapi keterangan dengan benar.</p>
-        <div className="mt-2 flex flex-wrap gap-1.5 text-[9px] sm:mt-3 sm:gap-2 sm:text-xs">
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-white/15 px-2.5 py-1.5 backdrop-blur-sm">✓ Pelaporan aktual</span>
+        <h1 className="mt-1 text-lg font-extrabold tracking-tight sm:mt-2 sm:text-3xl">Pelaporan P5M</h1>
+        <p className="mt-1 max-w-xl line-clamp-3 text-[10px] leading-snug text-blue-50 sm:mt-2 sm:line-clamp-none sm:text-sm sm:leading-relaxed">Catat pelaksanaan tema P5M sesuai rencana, pastikan kesesuaian kegiatan, dan lengkapi keterangan dengan benar.</p>
+        <div className="mt-2 flex flex-nowrap gap-1 text-[8px] sm:mt-3 sm:gap-2 sm:text-xs">
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-white/15 px-2 py-1 backdrop-blur-sm">✓ Pelaporan aktual</span>
           <span className="inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-white/15 px-2.5 py-1.5 backdrop-blur-sm">◎ Per shift operasional</span>
         </div>
       </div>
