@@ -155,9 +155,9 @@ export default function FTW() {
           <p className="text-[8px] font-bold uppercase tracking-[.18em] text-sky-100 sm:text-[9px] md:text-[10px] lg:text-xs lg:tracking-[.2em]">Zero Harm 2.0 · Safety First</p>
           <h1 className="mt-1 text-[21px] font-extrabold leading-none tracking-tight sm:mt-1.5 sm:text-[24px] md:text-[26px] lg:mt-2 lg:text-4xl">Fit to Work</h1>
           <p className="mt-1 max-w-[calc(100%-3.25rem)] text-[10px] leading-[1.4] text-blue-50 sm:max-w-[calc(100%-4rem)] sm:text-[11px] md:text-xs lg:mt-2 lg:max-w-[560px] lg:text-base lg:leading-relaxed">Pastikan kondisi tubuh dan kesiapan diri sebelum memulai aktivitas kerja. Jawab setiap pertanyaan dengan jujur.</p>
-          <div className="mt-2 flex max-w-[calc(100%-4.25rem)] flex-wrap items-center gap-1.5 text-[8px] sm:mt-2.5 sm:max-w-[calc(100%-5rem)] sm:gap-2 sm:text-[9px] md:text-[10px] lg:mt-4 lg:max-w-none lg:gap-2 lg:text-xs">
-            <span className="inline-flex items-center gap-1 rounded-full border border-white/15 bg-white/15 px-2 py-1 backdrop-blur-sm sm:px-2.5 sm:py-1.5 lg:gap-2 lg:px-3 lg:py-2">✓ Pemeriksaan sebelum bekerja</span>
-            <span className="inline-flex items-center gap-1 rounded-full border border-white/15 bg-white/15 px-2 py-1 backdrop-blur-sm sm:px-2.5 sm:py-1.5 lg:gap-2 lg:px-3 lg:py-2">◎ General · Semua Personel</span>
+          <div className="mt-2 flex max-w-[calc(100%-2.5rem)] flex-nowrap items-center gap-1 whitespace-nowrap text-[7px] sm:mt-2.5 sm:max-w-[calc(100%-5rem)] sm:gap-2 sm:text-[9px] md:text-[10px] lg:mt-4 lg:max-w-none lg:gap-2 lg:text-xs">
+            <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-white/15 bg-white/15 px-1.5 py-1 backdrop-blur-sm sm:px-2.5 sm:py-1.5 lg:gap-2 lg:px-3 lg:py-2">✓ Pemeriksaan sebelum bekerja</span>
+            <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-white/15 bg-white/15 px-1.5 py-1 backdrop-blur-sm sm:px-2.5 sm:py-1.5 lg:gap-2 lg:px-3 lg:py-2">◎ General · Semua Personel</span>
           </div>
         </div>
         <img src="/images/ftw/ftw-mascot-minergo-red.png" alt="Maskot Minergo Fit to Work dengan seragam merah dan clipboard" className="pointer-events-none absolute bottom-0 right-2 h-[91%] w-[25%] max-w-[108px] select-none object-contain object-bottom drop-shadow-xl sm:right-3 sm:h-[94%] sm:w-[25%] sm:max-w-[135px] md:max-w-[150px] lg:right-4 lg:h-[94%] lg:w-[25%] lg:max-w-[205px]" />
