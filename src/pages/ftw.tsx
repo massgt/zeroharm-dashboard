@@ -141,15 +141,20 @@ export default function FTW() {
 
   return (
     <div className="mx-auto max-w-3xl space-y-5">
-      <header className="relative isolate min-h-[220px] overflow-hidden rounded-2xl bg-gradient-to-br from-sky-600 via-blue-700 to-indigo-800 px-6 py-7 text-white shadow-lg sm:min-h-[238px] sm:px-8">
-        <div aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10 opacity-30"><div className="absolute -right-10 -top-24 h-64 w-64 rounded-full bg-cyan-300 blur-3xl"/><div className="absolute bottom-[-7rem] left-1/3 h-56 w-80 rounded-full bg-blue-300 blur-3xl"/></div>
-        <div className="relative z-10 max-w-[70%] sm:max-w-[66%]">
+      <header className="relative isolate min-h-[190px] overflow-hidden rounded-2xl bg-gradient-to-br from-sky-500 via-blue-600 to-indigo-800 px-5 py-6 text-white shadow-lg sm:min-h-[205px] sm:px-8">
+        <div aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10 overflow-hidden">
+          <div className="absolute -right-12 -top-28 h-64 w-64 rounded-full bg-cyan-300/50 blur-3xl"/>
+          <div className="absolute bottom-[-7rem] left-[38%] h-56 w-80 rounded-full bg-blue-300/35 blur-3xl"/>
+          <div className="absolute -right-8 top-[-35%] h-[175%] w-[42%] rotate-[-24deg] rounded-[48%] border border-white/10 bg-gradient-to-br from-white/10 to-transparent"/>
+          <div className="absolute right-[12%] top-[-45%] h-[190%] w-[20%] rotate-[-24deg] bg-gradient-to-b from-white/10 to-transparent"/>
+        </div>
+        <div className="relative z-10 max-w-[72%] sm:max-w-[70%]">
           <p className="text-[11px] font-bold uppercase tracking-[.2em] text-sky-100 sm:text-xs">Zero Harm 2.0 · Safety First</p>
           <h1 className="mt-2 text-3xl font-extrabold tracking-tight sm:text-4xl">Fit to Work</h1>
-          <p className="mt-2 text-sm leading-relaxed text-blue-50 sm:text-base">Pastikan kondisi tubuh dan kesiapan diri sebelum memulai aktivitas kerja. Jawab setiap pertanyaan dengan jujur.</p>
+          <p className="mt-2 max-w-[560px] text-sm leading-relaxed text-blue-50 sm:text-base">Pastikan kondisi tubuh dan kesiapan diri sebelum memulai aktivitas kerja. Jawab setiap pertanyaan dengan jujur.</p>
           <div className="mt-4 flex flex-wrap gap-2 text-[11px] sm:text-xs"><span className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/15 px-3 py-2 backdrop-blur-sm">✓ Pemeriksaan sebelum bekerja</span><span className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/15 px-3 py-2 backdrop-blur-sm">◎ General · Semua Personel</span></div>
         </div>
-        <img src="/images/ftw/aman-bekerja.webp" alt="Maskot Minergo Fit to Work" className="pointer-events-none absolute bottom-0 right-0 h-[100%] w-[38%] max-w-[230px] select-none object-contain object-bottom drop-shadow-xl sm:right-3 sm:h-[112%] sm:w-[34%]" />
+        <img src="/images/ftw/header-mvm-mascot.png" alt="Maskot MVM Fit to Work dengan rompi keselamatan dan clipboard" className="pointer-events-none absolute bottom-0 right-2 h-[88%] w-[27%] max-w-[190px] select-none object-contain object-bottom drop-shadow-xl sm:right-4 sm:h-[94%] sm:w-[25%] sm:max-w-[205px]" />
       </header>
       {formContent}
       {submittedSummary && <div className="fixed inset-0 z-[120] flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm"><section role="dialog" aria-modal="true" aria-labelledby="ftw-success-title" className="w-full max-w-md overflow-hidden rounded-2xl bg-white shadow-2xl"><div className="bg-gradient-to-r from-emerald-600 to-teal-600 px-6 py-7 text-center text-white"><div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-white/20 text-3xl">✓</div><h2 id="ftw-success-title" className="mt-3 text-xl font-bold">FTW Berhasil Dikirim</h2><p className="mt-1 text-sm text-emerald-50">Data pemeriksaan kamu sudah tersimpan.</p></div><div className="space-y-3 p-6"><div className="flex justify-between text-sm"><span className="text-slate-500">Tanggal</span><b>{formatDate(submittedSummary.eventDate)}</b></div><div className="flex justify-between text-sm"><span className="text-slate-500">Shift</span><b>{submittedSummary.shift === "DAY" ? "Day Shift" : "Night Shift"}</b></div><div className="rounded-xl border p-4"><p className="text-xs text-slate-500">Hasil pemeriksaan</p><p className={`mt-2 inline-flex rounded-full border px-3 py-1.5 text-sm font-bold ${statusTone(submittedSummary.fatigueStatus)}`}>{statusLabel(submittedSummary.fatigueStatus)}</p><p className="mt-3 text-sm text-slate-600">Total skor <b className="text-slate-900">{submittedSummary.totalScore}</b></p></div><p className="text-xs text-slate-500">Pengisian FTW hanya dapat dilakukan satu kali dalam satu shift.</p><Button className="w-full" onClick={()=>setSubmittedSummary(null)}>Tutup</Button></div></section></div>}
