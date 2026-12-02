@@ -136,7 +136,7 @@ export default function P5M() {
         <p className="mt-1 max-w-xl line-clamp-3 text-[10px] leading-snug text-blue-50 sm:mt-2 sm:line-clamp-none sm:text-sm sm:leading-relaxed">Catat pelaksanaan tema P5M sesuai rencana, pastikan kesesuaian kegiatan, dan lengkapi keterangan dengan benar.</p>
         <div className="mt-2 flex flex-nowrap gap-1 text-[8px] sm:mt-3 sm:gap-2 sm:text-xs">
           <span className="inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-white/15 px-2 py-1 backdrop-blur-sm">✓ Pelaporan aktual</span>
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-white/15 px-2.5 py-1.5 backdrop-blur-sm">◎ Per shift operasional</span>
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-white/15 px-2 py-1 backdrop-blur-sm">◎ Per shift operasional</span>
         </div>
       </div>
     </header>
