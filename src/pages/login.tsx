@@ -59,7 +59,7 @@ export default function Login() {
             {changingPassword ? <KeyRound className="h-5 w-5" /> : <ShieldCheck className="h-5 w-5" />}
             <span className="text-sm font-semibold">Zero Harm 2.0</span>
           </div>
-          <h1 className="text-2xl font-bold">{changingPassword ? "Ganti Password Awal" : "Login Pengguna"}</h1>
+          <h1 className="text-2xl font-bold">{changingPassword ? "Ganti Password Awal" : "Login"}</h1>
           <p className="text-sm text-muted-foreground mt-2">
             {changingPassword ? "Password sementara wajib diganti sebelum mengakses dashboard." : "Masuk menggunakan NIK dan password akun Anda."}
           </p>
