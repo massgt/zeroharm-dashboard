@@ -125,7 +125,12 @@ export default function P5M() {
         <div className="absolute right-[17%] top-[-55%] h-[210%] w-[12%] -rotate-[25deg] bg-gradient-to-r from-transparent via-white/15 to-transparent"/>
         <div className="absolute left-[42%] top-[-70%] h-[230%] w-[9%] -rotate-[25deg] bg-gradient-to-r from-transparent via-white/10 to-transparent"/>
       </div>
-      <div className="relative z-10 max-w-[88%] sm:max-w-[78%]">
+      <img
+        src="/images/p5m/p5m-header-mascot.png"
+        alt="Maskot Minergo untuk pelaporan P5M"
+        className="pointer-events-none absolute bottom-0 right-1 z-0 h-[88%] w-[34%] max-w-[132px] select-none object-contain object-bottom drop-shadow-xl sm:right-4 sm:h-[108%] sm:w-[31%] sm:max-w-[230px]"
+      />
+      <div className="relative z-10 max-w-[72%] sm:max-w-[70%]">
         <p className="text-[9px] font-bold uppercase tracking-[.2em] text-sky-100 sm:text-[11px]">Zero Harm 2.0 · Safety First</p>
         <h1 className="mt-1 text-xl font-extrabold tracking-tight sm:mt-2 sm:text-3xl">Pelaporan P5M</h1>
         <p className="mt-1 max-w-xl text-[11px] leading-relaxed text-blue-50 sm:mt-2 sm:text-sm">Catat pelaksanaan tema P5M sesuai rencana, pastikan kesesuaian kegiatan, dan lengkapi keterangan dengan benar.</p>
