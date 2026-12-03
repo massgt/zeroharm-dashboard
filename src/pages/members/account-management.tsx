@@ -12,6 +12,7 @@ import { Copy, KeyRound, RefreshCw, Search } from "lucide-react";
 type Account = {
   id: string;
   username: string;
+  name: string | null;
   role: string;
   nik: string | null;
   isActive: boolean;
@@ -47,7 +48,7 @@ export default function AccountManagement() {
   useEffect(() => { void loadAccounts(); }, [loadAccounts]);
 
   const filtered = accounts.filter(account => {
-    const member = [account.username, account.nik ?? "", roleLabel(account.role)].join(" ").toLocaleLowerCase("id-ID");
+    const member = [account.name ?? "", account.username, account.nik ?? "", roleLabel(account.role)].join(" ").toLocaleLowerCase("id-ID");
     return member.includes(search.trim().toLocaleLowerCase("id-ID"));
   });
 
@@ -98,11 +99,11 @@ export default function AccountManagement() {
         <div className="overflow-x-auto">
           <table className="w-full min-w-[760px] text-sm">
             <thead className="bg-muted/50 text-left"><tr>
-              <th className="px-4 py-3 font-semibold">Pengguna</th><th className="px-4 py-3 font-semibold">NIK</th><th className="px-4 py-3 font-semibold">Role</th><th className="px-4 py-3 font-semibold">Status Akun</th><th className="px-4 py-3 font-semibold">Login Terakhir</th><th className="px-4 py-3 text-right font-semibold">Aksi</th>
+              <th className="px-4 py-3 font-semibold">Nama / Pengguna</th><th className="px-4 py-3 font-semibold">NIK</th><th className="px-4 py-3 font-semibold">Role</th><th className="px-4 py-3 font-semibold">Status Akun</th><th className="px-4 py-3 font-semibold">Login Terakhir</th><th className="px-4 py-3 text-right font-semibold">Aksi</th>
             </tr></thead>
             <tbody className="divide-y">
               {filtered.map(account => <tr key={account.id} className="hover:bg-muted/30">
-                <td className="px-4 py-3 font-medium">{account.username}</td>
+                <td className="px-4 py-3"><div className="font-medium">{account.name || account.username}</div>{account.name && <div className="text-xs text-muted-foreground">{account.username}</div>}</td>
                 <td className="px-4 py-3 font-mono text-xs">{account.nik ?? "—"}</td>
                 <td className="px-4 py-3">{roleLabel(account.role)}</td>
                 <td className="px-4 py-3"><Badge variant={account.isActive ? "default" : "secondary"}>{account.isActive ? "Aktif" : "Nonaktif"}</Badge></td>
