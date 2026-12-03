@@ -49,6 +49,7 @@ import {
 import type { MemberProgress } from "@/api-client";
 import html2canvas from "html2canvas";
 import { toPng } from "html-to-image";
+import { useGlobalSearch } from "@/search/global-search-context";
 
 // ── Detail Kepatuhan Helpers ──────────────────────────────────────────────────────────────
 type ComplianceItem = {
@@ -231,9 +232,15 @@ function OverallStatus({ pct }: { pct: number }) {
 // --- Table Component Detail Kepatuhan -----------------------------------------
 function ComplianceMemberTable({ members }: { members: ComplianceMember[] }) {
 	const [view, setView] = useState<"all" | "onsite">("onsite");
+	const { query: globalSearch } = useGlobalSearch();
 
 	const onsiteMembers = members.filter((m) => !m.isOnLeave);
-	const displayedMembers = view === "onsite" ? onsiteMembers : members;
+	const baseMembers = view === "onsite" ? onsiteMembers : members;
+	const terms = globalSearch.toLocaleLowerCase("id-ID").trim().split(/\s+/).filter(Boolean);
+	const displayedMembers = baseMembers.filter(member => {
+		const searchable = [member.name, member.nik, member.jabatan, member.department ?? "", member.isPjo ? "PJO" : "", member.isHse ? "HSE" : "", member.isPengawas ? "Pengawas" : "", member.isOnLeave ? "Cuti" : "Onsite"].join(" ").toLocaleLowerCase("id-ID");
+		return terms.every(term => searchable.includes(term));
+	});
 
 	return (
 		<div className="rounded-2xl border bg-card shadow-sm overflow-hidden">
