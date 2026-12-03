@@ -4,7 +4,6 @@ import { customFetch } from "@/api-client/custom-fetch";
 import { useAuth } from "@/auth/auth-context";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { MinergoMascot } from "@/components/minergo-mascot";
 import { useToast } from "@/hooks/use-toast";
 
 type Option = { id: string; optionLabel: string; optionValue: string; score: number; requiresNote: boolean };
@@ -161,7 +160,7 @@ export default function FTW() {
             <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-white/15 bg-white/15 px-1.5 py-1 backdrop-blur-sm sm:px-2.5 sm:py-1.5 lg:gap-2 lg:px-3 lg:py-2">◎ General · Semua Personel</span>
           </div>
         </div>
-        <MinergoMascot className="pointer-events-none absolute bottom-0 right-2 h-[91%] w-[25%] max-w-[108px] select-none object-contain object-bottom drop-shadow-xl sm:right-3 sm:h-[94%] sm:w-[25%] sm:max-w-[135px] md:max-w-[150px] lg:right-4 lg:h-[94%] lg:w-[25%] lg:max-w-[205px]" label="Maskot Minergo Fit to Work" />
+        <img src="/images/ftw/ftw-mascot-minergo-red.png" alt="Maskot Minergo Fit to Work dengan seragam merah dan clipboard" className="pointer-events-none absolute bottom-0 right-2 h-[91%] w-[25%] max-w-[108px] select-none object-contain object-bottom drop-shadow-xl sm:right-3 sm:h-[94%] sm:w-[25%] sm:max-w-[135px] md:max-w-[150px] lg:right-4 lg:h-[94%] lg:w-[25%] lg:max-w-[205px]" />
       </header>
       {formContent}
       {submittedSummary && <div className="fixed inset-0 z-[120] flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm"><section role="dialog" aria-modal="true" aria-labelledby="ftw-success-title" className="w-full max-w-md max-h-[90dvh] overflow-y-auto rounded-2xl bg-white shadow-2xl"><div className="bg-gradient-to-r from-emerald-600 to-teal-600 px-6 py-7 text-center text-white"><div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-white/20 text-3xl">✓</div><h2 id="ftw-success-title" className="mt-3 text-xl font-bold">FTW Berhasil Dikirim</h2><p className="mt-1 text-sm text-emerald-50">Data pemeriksaan kamu sudah tersimpan.</p></div><div className="space-y-3 p-4 sm:p-6"><div className="flex justify-between text-sm"><span className="text-slate-500">Tanggal</span><b>{formatDate(submittedSummary.eventDate)}</b></div><div className="flex justify-between text-sm"><span className="text-slate-500">Shift</span><b>{submittedSummary.shift === "DAY" ? "Day Shift" : "Night Shift"}</b></div><div className="rounded-xl border p-4"><p className="text-xs text-slate-500">Hasil pemeriksaan</p><p className={`mt-2 inline-flex rounded-full border px-3 py-1.5 text-sm font-bold ${statusTone(submittedSummary.fatigueStatus)}`}>{statusLabel(submittedSummary.fatigueStatus)}</p><p className="mt-3 text-sm text-slate-600">Total skor <b className="text-slate-900">{submittedSummary.totalScore}</b></p></div><p className="text-xs text-slate-500">Pengisian FTW hanya dapat dilakukan satu kali dalam satu shift.</p><Button className="w-full" onClick={()=>setSubmittedSummary(null)}>Tutup</Button></div></section></div>}
