@@ -18,6 +18,7 @@ export default function Login() {
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
+  const [showNewPassword, setShowNewPassword] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
   const [forgotPasswordOpen, setForgotPasswordOpen] = useState(false);
@@ -38,9 +39,9 @@ export default function Login() {
 
   async function handleChangePassword(event: FormEvent<HTMLFormElement>) {
     event.preventDefault(); setError("");
-    if (newPassword.length < 12) { setError("Password baru minimal 12 karakter."); return; }
-    if (newPassword !== confirmPassword) { setError("Konfirmasi password tidak sama."); return; }
-    if (newPassword === nik.trim()) { setError("Password baru tidak boleh sama dengan NIK."); return; }
+    if (newPassword.length < 12) { setError("Password baru belum memenuhi ketentuan: minimal 12 karakter."); return; }
+    if (newPassword === nik.trim()) { setError("Password baru tidak boleh sama dengan NIK. Silakan buat password yang berbeda."); return; }
+    if (newPassword !== confirmPassword) { setError("Konfirmasi password belum sesuai dengan password baru."); return; }
     setSubmitting(true);
     try {
       await changePassword(password, newPassword);
@@ -71,13 +72,13 @@ export default function Login() {
           <form onSubmit={handleLogin} className="space-y-4">
             <div>
               <label htmlFor="nik" className="text-sm font-medium">NIK</label>
-              <Input id="nik" value={nik} onChange={e => setNik(e.target.value)} autoComplete="username" placeholder="Masukkan NIK" required className="mt-1.5" />
+              <Input id="nik" value={nik} onChange={e => { setNik(e.target.value); setError(""); }} autoComplete="username" placeholder="Masukkan NIK" required className="mt-1.5" />
             </div>
             <div>
               <label htmlFor="password" className="text-sm font-medium">Password</label>
               <div className="relative mt-1.5">
                 <Input id="password" type={showPassword ? "text" : "password"} value={password}
-                  onChange={e => setPassword(e.target.value)} autoComplete="current-password"
+                  onChange={e => { setPassword(e.target.value); setError(""); }} autoComplete="current-password"
                   placeholder="Masukkan password" required className="pr-11" />
                 <button type="button" aria-label={showPassword ? "Sembunyikan password" : "Tampilkan password"}
                   onClick={() => setShowPassword(v => !v)} className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground">
@@ -101,11 +102,37 @@ export default function Login() {
           <form onSubmit={handleChangePassword} className="space-y-4">
             <div className="text-sm text-muted-foreground">NIK: <strong>{nik || "Akun terverifikasi"}</strong> · Role: <strong>{role === "admin" ? "HSE / ADMIN" : role === "pjo" ? "PJO" : role === "supervisor" ? "SUPERVISOR" : role === "worker" ? "CREW" : "VIEWER"}</strong></div>
             <div><label htmlFor="password" className="text-sm font-medium">Password Saat Ini</label>
-              <Input id="password" type="password" value={password} onChange={e => setPassword(e.target.value)} autoComplete="current-password" required className="mt-1.5" /></div>
+              <Input id="password" type="password" value={password} onChange={e => { setPassword(e.target.value); setError(""); }} autoComplete="current-password" required className="mt-1.5" /></div>
             <div><label htmlFor="new-password" className="text-sm font-medium">Password Baru</label>
-              <Input id="new-password" type="password" value={newPassword} onChange={e => setNewPassword(e.target.value)} autoComplete="new-password" minLength={12} required className="mt-1.5" /></div>
+              <div className="relative mt-1.5">
+                <Input id="new-password" type={showNewPassword ? "text" : "password"} value={newPassword}
+                  onChange={e => { setNewPassword(e.target.value); setError(""); }} autoComplete="new-password"
+                  minLength={12} aria-describedby="new-password-help" required className="pr-11" />
+                <button type="button" aria-label={showNewPassword ? "Sembunyikan password baru" : "Tampilkan password baru"}
+                  onClick={() => setShowNewPassword(v => !v)} className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground">
+                  {showNewPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                </button>
+              </div>
+              <p id="new-password-help" className={`mt-1.5 text-xs ${newPassword.length > 0 && newPassword.length < 12 ? "text-destructive" : "text-muted-foreground"}`}>
+                {newPassword.length === 0
+                  ? "Gunakan minimal 12 karakter dan jangan gunakan NIK sebagai password."
+                  : newPassword.length < 12
+                    ? `Password masih kurang ${12 - newPassword.length} karakter (saat ini ${newPassword.length}/12).`
+                    : newPassword === nik.trim()
+                      ? "Password tidak boleh sama dengan NIK."
+                      : "Panjang password sudah memenuhi ketentuan minimal 12 karakter."}
+              </p>
+            </div>
             <div><label htmlFor="confirm-password" className="text-sm font-medium">Konfirmasi Password Baru</label>
-              <Input id="confirm-password" type="password" value={confirmPassword} onChange={e => setConfirmPassword(e.target.value)} autoComplete="new-password" required className="mt-1.5" /></div>
+              <Input id="confirm-password" type={showNewPassword ? "text" : "password"} value={confirmPassword}
+                onChange={e => { setConfirmPassword(e.target.value); setError(""); }} autoComplete="new-password"
+                aria-describedby="confirm-password-help" required className="mt-1.5" />
+              {confirmPassword.length > 0 && (
+                <p id="confirm-password-help" className={`mt-1.5 text-xs ${confirmPassword === newPassword ? "text-emerald-600" : "text-destructive"}`}>
+                  {confirmPassword === newPassword ? "Konfirmasi password sudah sesuai." : "Konfirmasi password belum sama dengan password baru."}
+                </p>
+              )}
+            </div>
             {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
             <Button type="submit" className="w-full" disabled={submitting || !newPassword || !confirmPassword}>
               {submitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
