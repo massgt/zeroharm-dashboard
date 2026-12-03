@@ -72,7 +72,7 @@ export default function SafetyCampaign() {
 	const campaigns = response?.data ?? [];
 	const searchTerms = globalSearch.toLocaleLowerCase("id-ID").trim().split(/\s+/).filter(Boolean);
 	const visibleCampaigns = campaigns.filter(campaign => {
-		const searchable = [campaign.title, campaign.description ?? ""].join(" ").toLocaleLowerCase("id-ID");
+		const searchable = [campaign.title, campaign.highlight ?? "", String(campaign.week), String(campaign.year)].join(" ").toLocaleLowerCase("id-ID");
 		return searchTerms.every(term => searchable.includes(term));
 	});
 
