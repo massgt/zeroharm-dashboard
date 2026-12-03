@@ -1,5 +1,6 @@
 import { Link, useLocation } from "wouter";
 import { useState } from "react";
+import { useGlobalSearch } from "@/search/global-search-context";
 import { useAuth } from "@/auth/auth-context";
 import {
 	Shield,
@@ -26,22 +27,27 @@ import CompanyLogoExpanded from "../assets/LogoMVM2.png";
 import userLogo from "@/assets/user.png";
 
 export function Layout({ children }: { children: React.ReactNode }) {
-	const [location] = useLocation();
+	const [location, setLocation] = useLocation();
 	const [sidebarOpen, setSidebarOpen] = useState(false);
-	const { isAdmin, logout } = useAuth();
+	const [profileOpen, setProfileOpen] = useState(false);
+	const { isAdmin, isAuthenticated, role, nik, displayName, jabatan, logout } = useAuth();
 	const { toast } = useToast();
+	const { query: globalSearch, setQuery: setGlobalSearch } = useGlobalSearch();
 
 	const handleLogout = async () => {
 		try {
 			await logout();
+			setProfileOpen(false);
+			setSidebarOpen(false);
+			setLocation("/");
 			toast({
 				title: "Logout berhasil",
-				description: "Anda telah keluar dari sesi Administrator.",
+				description: "Anda telah keluar dari sesi pengguna.",
 			});
 		} catch (error) {
 			toast({
 				title: "Logout belum terkonfirmasi",
-				description: error instanceof Error ? error.message : "Terjadi kesalahan saat mengakhiri sesi Administrator.",
+				description: error instanceof Error ? error.message : "Terjadi kesalahan saat mengakhiri sesi.",
 				variant: "destructive",
 			});
 		}
@@ -53,9 +59,14 @@ export function Layout({ children }: { children: React.ReactNode }) {
 		{ href: "/safety-talk", icon: Activity, label: "Safety Talk", section: "SAFETY PROGRAM" },
 		{ href: "/sosialisasi", icon: BookOpen, label: "Sosialisasi IBPR & GR" },
 		{ href: "/safety-campaign", icon: Megaphone, label: "Safety Campaign" },
+		...(["supervisor", "pjo"].includes(role) || isAdmin ? [{ href: "/p5m", icon: Activity, label: "Pelaporan P5M", section: "P5M" }, ...(["pjo"].includes(role) || isAdmin ? [{ href: "/p5m/monitoring", icon: FileBarChart, label: "Monitoring P5M" }] : [])] : []),
+		...(["worker", "supervisor", "pjo"].includes(role) || isAdmin ? [{ href: "/ftw", icon: BookOpen, label: "Fit to Work (FTW)", section: "FIT TO WORK" }] : []),
+		...(["supervisor", "pjo"].includes(role) || isAdmin ? [{ href: "/ftw/monitoring", icon: FileBarChart, label: "Monitoring FTW" }] : []),
 		...(isAdmin ? [
 			{ href: "/upload", icon: Upload, label: "Upload Data", section: "DATA MANAGEMENT" },
 			{ href: "/members", icon: Users, label: "Kelola Anggota" },
+			{ href: "/management/p5m", icon: Settings, label: "Management Data P5M" },
+			{ href: "/management/ftw", icon: Settings, label: "Management Data FTW" },
 		] : []),
 	];
 
@@ -247,9 +258,7 @@ ${sidebarOpen ? "translate-x-0" : "-translate-x-full"}
 
 					{/* Navigation items */}
 					{navItems.map((item) => {
-						const isActive =
-							location === item.href ||
-							(item.href !== "/" && location.startsWith(item.href));
+						const isActive = location === item.href;
 
 						return (
 							<div key={item.href} className="contents">
@@ -387,10 +396,10 @@ ${sidebarOpen ? "translate-x-0" : "-translate-x-full"}
                 duration-200
               "
 						>
-							<div className="text-sm font-medium truncate">{isAdmin ? "Administrator" : "Viewer"}</div>
+							<div className="text-sm font-medium truncate">{displayName}</div>
 
 							<div className="text-xs text-sidebar-foreground/60 truncate">
-								{isAdmin ? "Akses Admin" : "Akses baca saja"}
+								{jabatan} · {nik ?? "—"}
 							</div>
 						</div>
 					</div>
@@ -496,8 +505,11 @@ ${sidebarOpen ? "translate-x-0" : "-translate-x-full"}
 						<Search className="h-4 w-4 text-muted-foreground mr-2" />
 
 						<input
-							type="text"
-							placeholder="Search reports, incidents, locations..."
+							type="search"
+							value={globalSearch}
+							onChange={event => setGlobalSearch(event.target.value)}
+							aria-label="Cari data pada halaman aktif"
+							placeholder={location === "/ftw/monitoring" ? "Cari nama, NIK, jabatan, kategori, status..." : location === "/p5m/monitoring" ? "Cari pengawas, NIK, tema, shift, status..." : "Cari data pada halaman ini..."}
 							className="
                 bg-transparent
                 border-none
@@ -541,13 +553,20 @@ ${sidebarOpen ? "translate-x-0" : "-translate-x-full"}
 						>
 							<Settings className="h-5 w-5" />
 						</Button>
-						{isAdmin ? (
-							<Button variant="outline" size="sm" onClick={() => void handleLogout()} className="gap-2">
-								<LogOut className="h-4 w-4" /><span className="hidden sm:inline">Logout</span>
-							</Button>
+						{isAuthenticated ? (
+							<div className="relative flex items-center gap-2">
+								<span className="hidden text-sm text-muted-foreground lg:inline">Halo, <b className="text-foreground">{displayName}</b></span>
+								<Button variant="ghost" size="icon" aria-label="Buka profil pengguna" aria-expanded={profileOpen} onClick={() => setProfileOpen(open => !open)} className="rounded-full p-0">
+									<Avatar className="h-9 w-9 border"><img src={userLogo} alt="Profil pengguna" className="h-full w-full object-cover"/></Avatar>
+								</Button>
+								{profileOpen && <div className="absolute right-0 top-12 z-50 w-64 rounded-xl border bg-card p-3 shadow-xl">
+									<div className="border-b pb-3"><p className="font-semibold">{displayName}</p><p className="text-xs text-muted-foreground">{jabatan}</p><p className="mt-1 text-xs text-muted-foreground">NIK: {nik ?? "—"}</p></div>
+									<Button variant="ghost" className="mt-2 w-full justify-start gap-2 text-destructive hover:text-destructive" onClick={() => { setProfileOpen(false); void handleLogout(); }}><LogOut className="h-4 w-4"/>Logout</Button>
+								</div>}
+							</div>
 						) : (
 							<Link href="/login" className="inline-flex h-9 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-md border border-input bg-background px-2.5 text-xs font-semibold shadow-sm transition-colors hover:bg-accent hover:text-accent-foreground sm:gap-2 sm:px-3 sm:text-sm">
-								<LogIn className="h-4 w-4" /><span>Login Admin</span>
+								<LogIn className="h-4 w-4" /><span>Login</span>
 							</Link>
 						)}
 					</div>
