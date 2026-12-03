@@ -9,6 +9,7 @@ import {
 } from "@/api-client";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import MasterDataEmployees from "@/pages/members/master-data";
+import AccountManagement from "@/pages/members/account-management";
 import type { TeamMember } from "@/api-client/generated/api.schemas";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -440,9 +441,10 @@ export default function Members() {
 					</p>
 				</div>
 
-				<TabsList className="grid w-full grid-cols-2 sm:w-fit">
+				<TabsList className="grid w-full grid-cols-3 sm:w-fit">
 					<TabsTrigger value="pic-sap">Manajemen Tim (PIC SAP)</TabsTrigger>
 					<TabsTrigger value="master-data">Master Data Karyawan</TabsTrigger>
+					<TabsTrigger value="accounts">Akun Pengguna</TabsTrigger>
 				</TabsList>
 			</div>
 
@@ -1298,6 +1300,10 @@ export default function Members() {
 
 			<TabsContent value="master-data">
 				<MasterDataEmployees onAdd={handleAddNew} onEdit={handleEdit} />
+			</TabsContent>
+
+			<TabsContent value="accounts">
+				<AccountManagement />
 			</TabsContent>
 		</Tabs>
 	);
