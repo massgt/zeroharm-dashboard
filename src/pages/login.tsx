@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import CompanyLogo from "@/assets/LogoMVM2.png";
 import { useToast } from "@/hooks/use-toast";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 
 export default function Login() {
   const { toast } = useToast();
@@ -19,6 +20,7 @@ export default function Login() {
   const [showPassword, setShowPassword] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
+  const [forgotPasswordOpen, setForgotPasswordOpen] = useState(false);
 
   useEffect(() => {
     if (!loading && isAuthenticated && !mustChangePassword) setLocation("/");
@@ -88,6 +90,12 @@ export default function Login() {
               {submitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
               {submitting ? "Memeriksa..." : "Login"}
             </Button>
+            <div className="text-center">
+              <button type="button" onClick={() => setForgotPasswordOpen(true)}
+                className="text-sm font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 rounded-sm">
+                Lupa kata sandi?
+              </button>
+            </div>
           </form>
         ) : (
           <form onSubmit={handleChangePassword} className="space-y-4">
@@ -109,6 +117,19 @@ export default function Login() {
           <Link href="/" className="hover:text-primary underline underline-offset-4">Kembali ke Dashboard Viewer</Link>
         </div>
       </div>
+      <Dialog open={forgotPasswordOpen} onOpenChange={setForgotPasswordOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Lupa Kata Sandi?</DialogTitle>
+            <DialogDescription className="pt-2 leading-relaxed">
+              Password akun Anda hanya dapat direset oleh Administrator. Silakan hubungi Admin/HSE untuk mendapatkan bantuan reset password.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button type="button" onClick={() => setForgotPasswordOpen(false)}>Mengerti</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
