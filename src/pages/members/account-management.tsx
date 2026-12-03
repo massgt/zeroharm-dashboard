@@ -6,6 +6,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { Input } from "@/components/ui/input";
 import { useToast } from "@/hooks/use-toast";
+import { useAuth } from "@/auth/auth-context";
 import { Copy, KeyRound, RefreshCw, Search } from "lucide-react";
 
 type Account = {
@@ -24,6 +25,7 @@ const roleLabel = (role: string) => role === "admin" ? "HSE / Admin" : role === 
 
 export default function AccountManagement() {
   const { toast } = useToast();
+  const { accountId } = useAuth();
   const [accounts, setAccounts] = useState<Account[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
@@ -105,7 +107,7 @@ export default function AccountManagement() {
                 <td className="px-4 py-3">{roleLabel(account.role)}</td>
                 <td className="px-4 py-3"><Badge variant={account.isActive ? "default" : "secondary"}>{account.isActive ? "Aktif" : "Nonaktif"}</Badge></td>
                 <td className="px-4 py-3 text-muted-foreground">{account.lastLoginAt ? new Date(account.lastLoginAt).toLocaleString("id-ID") : "Belum pernah login"}</td>
-                <td className="px-4 py-3 text-right"><Button size="sm" variant="outline" disabled={!account.isActive || account.role === "admin"} onClick={() => setSelected(account)}><KeyRound className="mr-2 h-4 w-4"/>Reset Password</Button></td>
+                <td className="px-4 py-3 text-right"><Button size="sm" variant="outline" disabled={!account.isActive || account.id === accountId} onClick={() => setSelected(account)}><KeyRound className="mr-2 h-4 w-4"/>Reset Password</Button></td>
               </tr>)}
             </tbody>
           </table>
@@ -117,7 +119,7 @@ export default function AccountManagement() {
         <AlertDialogHeader>
           <AlertDialogTitle>Reset password pengguna?</AlertDialogTitle>
           <AlertDialogDescription>
-            Password akun {selected?.username} (NIK {selected?.nik ?? "—"}) akan diganti dengan password sementara. Pengguna wajib membuat password baru saat login berikutnya dan sesi aktif sebelumnya akan dicabut.
+            Password akun {selected?.username} (NIK {selected?.nik ?? "—"}) akan diganti dengan password sementara. Admin dapat mereset akun admin lain, tetapi tidak dapat mereset akunnya sendiri. Pengguna wajib membuat password baru saat login berikutnya dan sesi aktif sebelumnya akan dicabut.
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
