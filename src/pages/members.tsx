@@ -9,6 +9,8 @@ import {
 } from "@/api-client";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import MasterDataEmployees from "@/pages/members/master-data";
+import AccountManagement from "@/pages/members/account-management";
+import { useGlobalSearch } from "@/search/global-search-context";
 import type { TeamMember } from "@/api-client/generated/api.schemas";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -223,6 +225,7 @@ function RoleBadge({ member }: { member: TeamMember }) {
 export default function Members() {
 	const [activeTab, setActiveTab] = useState("pic-sap");
 	const { toast } = useToast();
+	const { query: globalSearch } = useGlobalSearch();
 	const queryClient = useQueryClient();
 	const [sheetOpen, setSheetOpen] = useState(false);
 	const [editingMember, setEditingMember] = useState<TeamMember | null>(null);
@@ -242,7 +245,8 @@ export default function Members() {
 	const filteredMembers = useMemo(() => {
 		if (!members) return [];
 
-		const query = searchQuery.trim().toLowerCase();
+		const query = [searchQuery, globalSearch].filter(Boolean).join(" ").toLocaleLowerCase("id-ID").trim();
+		const terms = query.split(/\s+/).filter(Boolean);
 
 		return members.filter((member) => {
 			if (!member.isActive) return false;
@@ -257,12 +261,8 @@ export default function Members() {
 
 			if (!isPicSap) return false;
 
-			const matchesSearch =
-				!query ||
-				member.name.toLowerCase().includes(query) ||
-				member.nik.toLowerCase().includes(query) ||
-				member.jabatan.toLowerCase().includes(query) ||
-				member.department.toLowerCase().includes(query);
+			const searchable = [member.name, member.nik, member.jabatan, member.department, member.isPjo ? "PJO" : "", member.isHse ? "HSE" : "", member.isOnLeave ? "Cuti" : "Onsite"].join(" ").toLocaleLowerCase("id-ID");
+			const matchesSearch = terms.every(term => searchable.includes(term));
 
 			const matchesRole =
 				roleFilter === "all" ||
@@ -277,7 +277,7 @@ export default function Members() {
 
 			return matchesSearch && matchesRole && matchesStatus;
 		});
-	}, [members, searchQuery, roleFilter, statusFilter]);
+	}, [members, searchQuery, globalSearch, roleFilter, statusFilter]);
 
 	const upsertMember = useUpsertMember();
 	const updateMember = useUpdateMember();
@@ -440,9 +440,10 @@ export default function Members() {
 					</p>
 				</div>
 
-				<TabsList className="grid w-full grid-cols-2 sm:w-fit">
+				<TabsList className="grid w-full grid-cols-3 sm:w-fit">
 					<TabsTrigger value="pic-sap">Manajemen Tim (PIC SAP)</TabsTrigger>
 					<TabsTrigger value="master-data">Master Data Karyawan</TabsTrigger>
+					<TabsTrigger value="accounts">Akun Pengguna</TabsTrigger>
 				</TabsList>
 			</div>
 
@@ -1298,6 +1299,10 @@ export default function Members() {
 
 			<TabsContent value="master-data">
 				<MasterDataEmployees onAdd={handleAddNew} onEdit={handleEdit} />
+			</TabsContent>
+
+			<TabsContent value="accounts">
+				<AccountManagement />
 			</TabsContent>
 		</Tabs>
 	);
