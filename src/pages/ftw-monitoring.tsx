@@ -81,7 +81,7 @@ export default function FTWMonitoring() {
       report.category, report.shift, statusLabel(report.fatigueStatus),
       report.totalScore.toString(), report.eventDate, formatDate(report.eventDate),
     ].join(" ").toLocaleLowerCase("id-ID");
-    const terms = [search, globalSearch].filter(Boolean).join(" ").toLocaleLowerCase("id-ID").trim().split(/\\s+/).filter(Boolean);
+    const terms = [search, globalSearch].filter(Boolean).join(" ").toLocaleLowerCase("id-ID").trim().split(/\s+/).filter(Boolean);
     const matchesSearch = terms.every(term => searchable.includes(term));
     return matchesDate && matchesShift && matchesSearch;
   }), [reports, from, to, shift, search, globalSearch]);
