@@ -32,6 +32,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
 	const [profileOpen, setProfileOpen] = useState(false);
 	const { isAdmin, isAuthenticated, role, nik, displayName, jabatan, logout } = useAuth();
 	const { toast } = useToast();
+	const { query: globalSearch, setQuery: setGlobalSearch } = useGlobalSearch();
 
 	const handleLogout = async () => {
 		try {
