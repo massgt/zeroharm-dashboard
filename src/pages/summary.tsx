@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { useGlobalSearch } from "@/search/global-search-context";
 import { useQuery } from "@tanstack/react-query";
 import {
 	useGetDashboard,
@@ -562,6 +563,7 @@ function getDaysLabel(dueDate: Date): {
 
 export default function Summary() {
 	const captureRef = useRef<HTMLDivElement>(null);
+	const { query: globalSearch } = useGlobalSearch();
 
 	const { data: latestUpload } = useQuery({
 		queryKey: ["/api/uploads/latest"],
@@ -616,11 +618,13 @@ export default function Summary() {
 		},
 	);
 
-	const members = useMemo(
-		() =>
-			(dashboard?.members || []).filter((m) => !m.isOnLeave) as SummaryMember[],
-		[dashboard],
-	);
+	const members = useMemo(() => {
+		const terms = globalSearch.toLocaleLowerCase("id-ID").trim().split(/\s+/).filter(Boolean);
+		return ((dashboard?.members || []).filter((member) => !member.isOnLeave) as SummaryMember[]).filter(member => {
+			const searchable = [member.name, member.nik, member.jabatan, member.department ?? "", member.isPjo ? "PJO" : "", member.isHse ? "HSE" : ""].join(" ").toLocaleLowerCase("id-ID");
+			return terms.every(term => searchable.includes(term));
+		});
+	}, [dashboard, globalSearch]);
 
 	const categorySummary = useMemo(() => {
 		const categories = [
