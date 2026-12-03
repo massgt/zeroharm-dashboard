@@ -4,6 +4,7 @@ import { customFetch } from "@/api-client/custom-fetch";
 
 export type AppRole = "admin" | "pjo" | "supervisor" | "worker" | "viewer";
 type AccountProfile = {
+  id?: string;
   role?: string;
   nik?: string;
   mustChangePassword?: boolean;
@@ -11,6 +12,7 @@ type AccountProfile = {
   jabatan?: string;
 };
 type AuthState = {
+  accountId: string | null;
   role: AppRole;
   nik: string | null;
   displayName: string;
@@ -28,6 +30,7 @@ const AuthContext = createContext<AuthState | null>(null);
 const roles: AppRole[] = ["admin", "pjo", "supervisor", "worker", "viewer"];
 
 export function AuthProvider({ children }: { children: ReactNode }) {
+  const [accountId, setAccountId] = useState<string | null>(null);
   const [role, setRole] = useState<AppRole>("viewer");
   const [nik, setNik] = useState<string | null>(null);
   const [displayName, setDisplayName] = useState("Viewer");
@@ -38,6 +41,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const applyAccount = useCallback((account?: AccountProfile) => {
     const nextRole = roles.includes(account?.role as AppRole) ? account!.role as AppRole : "viewer";
+    setAccountId(account?.id ?? null);
     setRole(nextRole);
     setNik(account?.nik ?? null);
     setDisplayName(account?.displayName ?? (nextRole === "admin" ? "Administrator" : account?.nik ?? "Viewer"));
@@ -85,9 +89,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [applyAccount]);
 
   const value = useMemo(() => ({
-    role, nik, displayName, jabatan, mustChangePassword, isAdmin: role === "admin", isAuthenticated,
+    accountId, role, nik, displayName, jabatan, mustChangePassword, isAdmin: role === "admin", isAuthenticated,
     loading, refresh, login, changePassword, logout,
-  }), [role, nik, displayName, jabatan, mustChangePassword, isAuthenticated, loading, refresh, login, changePassword, logout]);
+  }), [accountId, role, nik, displayName, jabatan, mustChangePassword, isAuthenticated, loading, refresh, login, changePassword, logout]);
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
