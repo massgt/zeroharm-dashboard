@@ -20,6 +20,7 @@ import FTWManagement from "@/pages/ftw-management";
 import P5M from "@/pages/p5m";
 import P5MManagement from "@/pages/p5m-management";
 import P5MMonitoring from "@/pages/p5m-monitoring";
+import { GlobalSearchProvider } from "@/search/global-search-context";
 
 const queryClient = new QueryClient();
 
@@ -74,12 +75,14 @@ function App() {
   return (
     <QueryClientProvider client={queryClient}>
       <AuthProvider>
-        <TooltipProvider>
-          <WouterRouter base={import.meta.env.BASE_URL.replace(/\/$/, "")}>
-            <Layout><Router /></Layout>
-          </WouterRouter>
-          <Toaster />
-        </TooltipProvider>
+        <GlobalSearchProvider>
+          <TooltipProvider>
+            <WouterRouter base={import.meta.env.BASE_URL.replace(/\/$/, "")}>
+              <Layout><Router /></Layout>
+            </WouterRouter>
+            <Toaster />
+          </TooltipProvider>
+        </GlobalSearchProvider>
       </AuthProvider>
     </QueryClientProvider>
   );
