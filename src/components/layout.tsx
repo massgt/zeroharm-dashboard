@@ -1,5 +1,6 @@
 import { Link, useLocation } from "wouter";
 import { useState } from "react";
+import { useGlobalSearch } from "@/search/global-search-context";
 import { useAuth } from "@/auth/auth-context";
 import {
 	Shield,
@@ -31,6 +32,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
 	const [profileOpen, setProfileOpen] = useState(false);
 	const { isAdmin, isAuthenticated, role, nik, displayName, jabatan, logout } = useAuth();
 	const { toast } = useToast();
+	const { query: globalSearch, setQuery: setGlobalSearch } = useGlobalSearch();
 
 	const handleLogout = async () => {
 		try {
@@ -503,8 +505,11 @@ ${sidebarOpen ? "translate-x-0" : "-translate-x-full"}
 						<Search className="h-4 w-4 text-muted-foreground mr-2" />
 
 						<input
-							type="text"
-							placeholder="Search reports, incidents, locations..."
+							type="search"
+							value={globalSearch}
+							onChange={event => setGlobalSearch(event.target.value)}
+							aria-label="Cari data pada halaman aktif"
+							placeholder={location === "/ftw/monitoring" ? "Cari nama, NIK, jabatan, kategori, status..." : location === "/p5m/monitoring" ? "Cari pengawas, NIK, tema, shift, status..." : "Cari data pada halaman ini..."}
 							className="
                 bg-transparent
                 border-none

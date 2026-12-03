@@ -3,6 +3,7 @@ import { customFetch } from "@/api-client/custom-fetch";
 import { useAuth } from "@/auth/auth-context";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { useGlobalSearch } from "@/search/global-search-context";
 
 type FTWAnswer = {
   questionId: string;
@@ -47,6 +48,7 @@ const formatAnswer = (answer: FTWAnswer) => {
 
 export default function FTWMonitoring() {
   const { role, isAuthenticated } = useAuth();
+  const { query: globalSearch } = useGlobalSearch();
   const [reports, setReports] = useState<FTWReport[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -74,9 +76,15 @@ export default function FTWMonitoring() {
     const name = report.member?.name ?? "";
     const matchesDate = report.eventDate >= from && report.eventDate <= to;
     const matchesShift = shift === "ALL" || report.shift === shift;
-    const matchesSearch = !search.trim() || report.nik.toLowerCase().includes(search.toLowerCase()) || name.toLowerCase().includes(search.toLowerCase());
+    const searchable = [
+      report.nik, name, report.member?.jabatan ?? "", report.member?.department ?? "",
+      report.category, report.shift, statusLabel(report.fatigueStatus),
+      report.totalScore.toString(), report.eventDate, formatDate(report.eventDate),
+    ].join(" ").toLocaleLowerCase("id-ID");
+    const terms = [search, globalSearch].filter(Boolean).join(" ").toLocaleLowerCase("id-ID").trim().split(/\s+/).filter(Boolean);
+    const matchesSearch = terms.every(term => searchable.includes(term));
     return matchesDate && matchesShift && matchesSearch;
-  }), [reports, from, to, shift, search]);
+  }), [reports, from, to, shift, search, globalSearch]);
 
   const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
   const visible = filtered.slice((page - 1) * pageSize, page * pageSize);

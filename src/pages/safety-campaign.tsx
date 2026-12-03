@@ -52,6 +52,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 
 import { useToast } from "@/hooks/use-toast";
+import { useGlobalSearch } from "@/search/global-search-context";
 
 const getSafetyCampaignImageUrl = (filePath: string) => {
 	if (filePath.startsWith("/uploads/")) {
@@ -65,9 +66,15 @@ const getSafetyCampaignImageUrl = (filePath: string) => {
 export default function SafetyCampaign() {
 	const { toast } = useToast();
 	const { isAdmin } = useAuth();
+	const { query: globalSearch } = useGlobalSearch();
 	const { data: response, isLoading, isError } = useSafetyCampaigns();
 
 	const campaigns = response?.data ?? [];
+	const searchTerms = globalSearch.toLocaleLowerCase("id-ID").trim().split(/\s+/).filter(Boolean);
+	const visibleCampaigns = campaigns.filter(campaign => {
+		const searchable = [campaign.title, campaign.highlight ?? "", String(campaign.week), String(campaign.year)].join(" ").toLocaleLowerCase("id-ID");
+		return searchTerms.every(term => searchable.includes(term));
+	});
 
 	const [showCreateDialog, setShowCreateDialog] = useState(false);
 
@@ -151,7 +158,7 @@ export default function SafetyCampaign() {
 			<PageHeader canManage={isAdmin} onAdd={() => setShowCreateDialog(true)} />
 
 			{/* Empty state */}
-			{campaigns.length === 0 && (
+			{visibleCampaigns.length === 0 && (
 				<Card>
 					<CardContent className="py-16 text-center">
 						<Megaphone className="h-12 w-12 mx-auto text-muted-foreground/40" />
@@ -179,7 +186,7 @@ export default function SafetyCampaign() {
 
 			{/* Campaign list */}
 			<div className="grid gap-6">
-				{campaigns.map((campaign) => (
+				{visibleCampaigns.map((campaign) => (
 					<CampaignCard
 						key={campaign.id}
 						campaign={campaign}

@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { customFetch } from "@/api-client/custom-fetch";
 import { useAuth } from "@/auth/auth-context";
 import { Button } from "@/components/ui/button";
+import { useGlobalSearch } from "@/search/global-search-context";
 import { Eye, X, FileSpreadsheet, CalendarDays, ClipboardCheck, AlertTriangle, TrendingUp, Activity } from "lucide-react";
 
 type ReportItem = { id: string; scheduleItemId: string; planTitle: string; isCompliant: boolean; actualTitle?: string | null; notes?: string | null };
@@ -28,6 +29,7 @@ const formatPeriodDate = (value: string) => {
 
 export default function P5MMonitoring() {
   const { role, isAuthenticated } = useAuth();
+  const { query: globalSearch } = useGlobalSearch();
   const [reports, setReports] = useState<Report[]>([]);
   const [totalReports, setTotalReports] = useState(0);
   const [totalPages, setTotalPages] = useState(0);
@@ -44,13 +46,14 @@ export default function P5MMonitoring() {
   const [error, setError] = useState("");
   const [selected, setSelected] = useState<Report | null>(null);
 
-  async function load() {
+  async function load(pageToLoad = page) {
     setLoading(true); setError("");
     try {
       const params = new URLSearchParams({ from, to });
       if (shift !== "ALL") params.set("shift", shift);
       if (nik !== "ALL") params.set("nik", nik);
-      params.set("page", String(page)); params.set("pageSize", String(pageSize));
+      if (globalSearch.trim()) params.set("search", globalSearch.trim());
+      params.set("page", String(pageToLoad)); params.set("pageSize", String(pageSize));
       const result = await customFetch<ReportsResponse>(`/api/p5m/reports?${params.toString()}`, { responseType: "json", credentials: "include" });
       setReports(result.data); setTotalReports(result.total); setTotalPages(result.totalPages); setSummary(result.summary); setTrend(result.trend); setSupervisors(result.supervisors);
     } catch (e) { setError(e instanceof Error ? e.message : "Gagal memuat monitoring P5M."); }
@@ -58,6 +61,11 @@ export default function P5MMonitoring() {
   }
 
   useEffect(() => { if (isAuthenticated && ["admin","pjo"].includes(role)) void load(); }, [isAuthenticated, role, page]);
+  useEffect(() => {
+    if (!isAuthenticated || !["admin", "pjo"].includes(role)) return;
+    const timeout = window.setTimeout(() => { setPage(1); void load(1); }, 300);
+    return () => window.clearTimeout(timeout);
+  }, [globalSearch]);
 
   const total = summary.totalItems;
   const compliant = summary.compliant;
@@ -69,6 +77,7 @@ export default function P5MMonitoring() {
   const exportParams = new URLSearchParams({ from, to });
   if (shift !== "ALL") exportParams.set("shift", shift);
   if (nik !== "ALL") exportParams.set("nik", nik);
+  if (globalSearch.trim()) exportParams.set("search", globalSearch.trim());
 
   return <main className="mx-auto w-full max-w-7xl space-y-4 px-3 pb-6 sm:space-y-6 sm:px-5">
     <header className="relative isolate min-h-[142px] overflow-hidden rounded-2xl bg-gradient-to-br from-sky-500 via-blue-600 to-indigo-800 px-4 py-4 text-white shadow-lg sm:min-h-[178px] sm:px-7 sm:py-6">

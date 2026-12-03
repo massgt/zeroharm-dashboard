@@ -1,4 +1,5 @@
 import { Fragment, useEffect, useMemo, useState } from "react";
+import { useGlobalSearch } from "@/search/global-search-context";
 import { useQuery } from "@tanstack/react-query";
 import {
 	BookOpen,
@@ -266,6 +267,7 @@ export default function Sosialisasi() {
 	const apiUrl = (import.meta.env.VITE_API_URL || "").replace(/\/$/, "");
 	const [selectedPeriod, setSelectedPeriod] = useState("");
 	const [search, setSearch] = useState("");
+	const { query: globalSearch } = useGlobalSearch();
 	const [statusFilter, setStatusFilter] = useState("all");
 	const [departmentFilter, setDepartmentFilter] = useState("all");
 	const [expandedEmployeeKey, setExpandedEmployeeKey] = useState<string | null>(null);
@@ -333,11 +335,9 @@ export default function Sosialisasi() {
 
 	const filteredEmployees = useMemo(() => {
 		return employees.filter((employee) => {
-			const keyword = search.toLowerCase();
-
-			const matchesSearch =
-				employee.name.toLowerCase().includes(keyword) ||
-				employee.nik.toLowerCase().includes(keyword);
+			const keywords = [search, globalSearch].filter(Boolean).join(" ").toLocaleLowerCase("id-ID").trim().split(/\s+/).filter(Boolean);
+			const searchable = [employee.name, employee.nik, employee.department ?? "", employee.status ?? ""].join(" ").toLocaleLowerCase("id-ID");
+			const matchesSearch = keywords.every(keyword => searchable.includes(keyword));
 
 			const matchesStatus =
 				statusFilter === "all" || employee.status === statusFilter;
@@ -347,7 +347,7 @@ export default function Sosialisasi() {
 
 			return matchesSearch && matchesStatus && matchesDepartment;
 		});
-	}, [employees, search, statusFilter, departmentFilter]);
+	}, [employees, search, globalSearch, statusFilter, departmentFilter]);
 
 	if (isLoadingPeriods) {
 		return (
