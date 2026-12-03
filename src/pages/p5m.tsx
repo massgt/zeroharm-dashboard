@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { customFetch } from "@/api-client/custom-fetch";
 import { useAuth } from "@/auth/auth-context";
 import { Button } from "@/components/ui/button";
+import { MinergoMascot } from "@/components/minergo-mascot";
 import { Input } from "@/components/ui/input";
 import { useToast } from "@/hooks/use-toast";
 import { Eye, X } from "lucide-react";
@@ -125,9 +126,8 @@ export default function P5M() {
         <div className="absolute right-[17%] top-[-55%] h-[210%] w-[12%] -rotate-[25deg] bg-gradient-to-r from-transparent via-white/15 to-transparent"/>
         <div className="absolute left-[42%] top-[-70%] h-[230%] w-[9%] -rotate-[25deg] bg-gradient-to-r from-transparent via-white/10 to-transparent"/>
       </div>
-      <img
-        src="/images/p5m/p5m-header-mascot.png"
-        alt="Maskot Minergo untuk pelaporan P5M"
+      <MinergoMascot
+        label="Maskot Minergo untuk pelaporan P5M"
         className="pointer-events-none absolute bottom-0 right-1 z-0 h-[94%] w-[29%] max-w-[104px] select-none object-contain object-bottom drop-shadow-xl sm:right-4 sm:h-[108%] sm:w-[31%] sm:max-w-[230px]"
       />
       <div className="relative z-10 max-w-[76%] sm:max-w-[70%]">
