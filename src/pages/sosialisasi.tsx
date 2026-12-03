@@ -334,7 +334,7 @@ export default function Sosialisasi() {
 
 	const filteredEmployees = useMemo(() => {
 		return employees.filter((employee) => {
-			const keywords = [search, globalSearch].filter(Boolean).join(" ").toLocaleLowerCase("id-ID").trim().split(/\\s+/).filter(Boolean);
+			const keywords = [search, globalSearch].filter(Boolean).join(" ").toLocaleLowerCase("id-ID").trim().split(/\s+/).filter(Boolean);
 			const searchable = [employee.name, employee.nik, employee.department ?? "", employee.status ?? ""].join(" ").toLocaleLowerCase("id-ID");
 			const matchesSearch = keywords.every(keyword => searchable.includes(keyword));
 
