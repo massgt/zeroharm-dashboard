@@ -1,4 +1,5 @@
 import { Fragment, useEffect, useMemo, useState } from "react";
+import { useGlobalSearch } from "@/search/global-search-context";
 import { useQuery } from "@tanstack/react-query";
 import {
 	BookOpen,
