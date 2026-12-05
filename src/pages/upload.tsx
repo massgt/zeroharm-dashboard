@@ -216,7 +216,7 @@ export default function UploadData() {
 				const chunk = selectedFile.slice(start, end);
 
 				const urlResponse = await fetch(
-					`${apiUrl}/api/upload/excel-chunk-url`,
+					"/api/upload/excel-chunk-url",
 					{
 						method: "POST",
 						credentials: "include",
@@ -267,7 +267,7 @@ export default function UploadData() {
 
 			// 3. Kirim daftar chunk ke backend untuk diproses
 			const processResponse = await fetch(
-				`${apiUrl}/api/upload/excel-chunked`,
+				"/api/upload/excel-chunked",
 				{
 					method: "POST",
 					credentials: "include",
