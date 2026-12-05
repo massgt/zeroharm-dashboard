@@ -1,6 +1,24 @@
 {
   "rewrites": [
     {
+      "source": "/api/:path*",
+      "has": [{ "type": "host", "value": "m-safe.vercel.app" }],
+      "destination": "https://zeroharm-api.vercel.app/api/:path*"
+    },
+    {
+      "source": "/api/:path*",
+      "destination": "https://zeroharm-api-git-fix-safari-same-bd8342-sigit-wijayas-projects.vercel.app/api/:path*"
+    },
+    {
+      "source": "/uploads/:path*",
+      "has": [{ "type": "host", "value": "m-safe.vercel.app" }],
+      "destination": "https://zeroharm-api.vercel.app/uploads/:path*"
+    },
+    {
+      "source": "/uploads/:path*",
+      "destination": "https://zeroharm-api-git-fix-safari-same-bd8342-sigit-wijayas-projects.vercel.app/uploads/:path*"
+    },
+    {
       "source": "/(.*)",
       "destination": "/index.html"
     }
