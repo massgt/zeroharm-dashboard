@@ -514,8 +514,7 @@ export default function UploadData() {
 		setDeletingUploadId(uploadId);
 
 		try {
-			const apiUrl = import.meta.env.VITE_API_URL || "";
-			const response = await fetch(`${apiUrl}/api/uploads/${uploadId}`, {
+			const response = await fetch(`/api/uploads/${uploadId}`, {
 				method: "DELETE",
 				credentials: "include",
 			});
