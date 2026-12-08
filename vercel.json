@@ -10,6 +10,10 @@
       "destination": "https://zeroharm-hdty3faef-sigit-wijayas-projects.vercel.app/api/upload/excel-chunk-url"
     },
     {
+      "source": "/api/upload/excel-chunked",
+      "destination": "https://zeroharm-hdty3faef-sigit-wijayas-projects.vercel.app/api/upload/excel-chunked"
+    },
+    {
       "source": "/api/safety-campaigns/:id/images",
       "destination": "https://zeroharm-hdty3faef-sigit-wijayas-projects.vercel.app/api/safety-campaigns/:id/images"
     },
