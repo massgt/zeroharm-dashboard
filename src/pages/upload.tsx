@@ -400,9 +400,7 @@ export default function UploadData() {
 		setShowUploadDetails(false);
 
 		try {
-			const apiUrl = import.meta.env.VITE_API_URL || "";
-
-			const response = await fetch(`${apiUrl}/api/upload/google-sheet`, {
+			const response = await fetch("/api/upload/google-sheet", {
 				method: "POST",
 				credentials: "include",
 				headers: {
