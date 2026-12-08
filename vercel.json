@@ -6,6 +6,10 @@
       "destination": "https://zeroharm-api.vercel.app/api/:path*"
     },
     {
+      "source": "/api/upload/excel-chunk-url",
+      "destination": "https://zeroharm-api-git-debug-supabase-s-2a5c9a-sigit-wijayas-projects.vercel.app/api/upload/excel-chunk-url"
+    },
+    {
       "source": "/api/:path*",
       "destination": "https://zeroharm-api-git-dev-sigit-wijayas-projects.vercel.app/api/:path*"
     },
