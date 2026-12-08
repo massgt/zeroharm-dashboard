@@ -7,11 +7,11 @@
     },
     {
       "source": "/api/upload/excel-chunk-url",
-      "destination": "https://zeroharm-api-git-debug-supabase-s-2a5c9a-sigit-wijayas-projects.vercel.app/api/upload/excel-chunk-url"
+      "destination": "https://zeroharm-hdty3faef-sigit-wijayas-projects.vercel.app/api/upload/excel-chunk-url"
     },
     {
       "source": "/api/safety-campaigns/:id/images",
-      "destination": "https://zeroharm-api-git-debug-supabase-s-2a5c9a-sigit-wijayas-projects.vercel.app/api/safety-campaigns/:id/images"
+      "destination": "https://zeroharm-hdty3faef-sigit-wijayas-projects.vercel.app/api/safety-campaigns/:id/images"
     },
     {
       "source": "/api/:path*",
