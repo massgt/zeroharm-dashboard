@@ -3,6 +3,7 @@ import type { FormEvent } from "react";
 import { customFetch } from "@/api-client/custom-fetch";
 import { useAuth } from "@/auth/auth-context";
 import { Button } from "@/components/ui/button";
+import { DataLoading } from "@/components/data-loading";
 import { Input } from "@/components/ui/input";
 import { useToast } from "@/hooks/use-toast";
 
@@ -136,7 +137,7 @@ export default function FTW() {
   if (!canUseFtw) return <div className="rounded-lg border p-6">Akun Anda tidak memiliki akses untuk FTW.</div>;
 
   const formContent = loading ? (
-    <p className="text-sm text-muted-foreground">Memuat formulir...</p>
+    <DataLoading variant="form" title="Memuat formulir FTW" description="Sedang mengambil pertanyaan dan konfigurasi pemeriksaan." />
   ) : !form ? (
     <div className="rounded-lg border p-4 text-sm">{error || "Formulir FTW aktif belum tersedia."}</div>
   ) : (
