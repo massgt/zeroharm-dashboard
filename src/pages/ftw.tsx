@@ -47,6 +47,12 @@ export default function FTW() {
   const [submittedSummary, setSubmittedSummary] = useState<Submission | null>(null);
   const canUseFtw = ["admin", "pjo", "supervisor", "worker"].includes(role);
   const canMonitor = ["admin", "pjo", "supervisor"].includes(role);
+  const [, setClockTick] = useState(0);
+
+  useEffect(() => {
+    const timer = window.setInterval(() => setClockTick(tick => tick + 1), 30_000);
+    return () => window.clearInterval(timer);
+  }, []);
 
   useEffect(() => {
     if (!isAuthenticated || !canUseFtw) {
@@ -76,7 +82,7 @@ export default function FTW() {
 
   useEffect(() => {
     if (!isPastEventDate && shift !== currentWitaShift) setShift(currentWitaShift);
-  }, [eventDate, currentWitaShift]);
+  }, [eventDate, currentWitaShift, shift]);
 
   const alreadySubmitted = history.find(item => item.nik === nik && item.eventDate === eventDate && item.shift === shift);
   const requiredCount = form?.questions.filter(q => q.isRequired).length ?? 0;
