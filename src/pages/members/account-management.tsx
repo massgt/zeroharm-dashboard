@@ -2,7 +2,6 @@ import { useCallback, useEffect, useState } from "react";
 import { customFetch } from "@/api-client/custom-fetch";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { Input } from "@/components/ui/input";
 import { useToast } from "@/hooks/use-toast";
@@ -54,7 +53,7 @@ export default function AccountManagement() {
     if (!selected) return;
     setResetting(true);
     try {
-      const result = await customFetch<ResetResult>(`/api/accounts/${selected.id}/reset-password`, {
+      await customFetch<ResetResult>(`/api/accounts/${selected.id}/reset-password`, {
         method: "POST", responseType: "json", credentials: "include",
       });
       setSelected(null);
@@ -95,7 +94,7 @@ export default function AccountManagement() {
                 <td className="px-4 py-3">{roleLabel(account.role)}</td>
                 <td className="px-4 py-3"><Badge variant={account.isActive ? "default" : "secondary"}>{account.isActive ? "Aktif" : "Nonaktif"}</Badge></td>
                 <td className="px-4 py-3 text-muted-foreground">{account.lastLoginAt ? new Date(account.lastLoginAt).toLocaleString("id-ID") : "Belum pernah login"}</td>
-                <td className="px-4 py-3 text-right"><Button size="sm" variant="outline" disabled={!account.isActive || account.id === accountId} onClick={() => setSelected(account)}><KeyRound className="mr-2 h-4 w-4"/>Reset Password</Button></td>
+                <td className="px-4 py-3 text-right"><Button size="sm" variant="outline" disabled={!account.isActive || !account.nik || account.id === accountId} onClick={() => setSelected(account)}><KeyRound className="mr-2 h-4 w-4"/>Reset Password</Button></td>
               </tr>)}
             </tbody>
           </table>
