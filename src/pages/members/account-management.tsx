@@ -3,6 +3,7 @@ import { customFetch } from "@/api-client/custom-fetch";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/auth/auth-context";
@@ -31,6 +32,7 @@ export default function AccountManagement() {
   const [search, setSearch] = useState("");
   const [selected, setSelected] = useState<Account | null>(null);
   const [resetting, setResetting] = useState(false);
+  const [resetFeedback, setResetFeedback] = useState<{ success: boolean; name: string; nik: string; message: string } | null>(null);
 
   const loadAccounts = useCallback(async () => {
     setLoading(true);
@@ -51,16 +53,28 @@ export default function AccountManagement() {
 
   async function handleReset() {
     if (!selected) return;
+    const account = selected;
     setResetting(true);
     try {
-      await customFetch<ResetResult>(`/api/accounts/${selected.id}/reset-password`, {
+      await customFetch<ResetResult>(`/api/accounts/${account.id}/reset-password`, {
         method: "POST", responseType: "json", credentials: "include",
       });
       setSelected(null);
-      toast({ title: "Password berhasil direset", description: "Pengguna dapat login menggunakan NIK sebagai password, lalu wajib menggantinya." });
-      await loadAccounts();
+      setResetFeedback({
+        success: true,
+        name: account.name || account.username,
+        nik: account.nik || "—",
+        message: "Pengguna dapat login menggunakan NIK sebagai password, lalu wajib menggantinya.",
+      });
+      void loadAccounts();
     } catch (error) {
-      toast({ title: "Reset password gagal", description: error instanceof Error ? error.message : "Terjadi kesalahan.", variant: "destructive" });
+      setSelected(null);
+      setResetFeedback({
+        success: false,
+        name: account.name || account.username,
+        nik: account.nik || "—",
+        message: error instanceof Error ? error.message : "Terjadi kesalahan saat mereset password.",
+      });
     } finally { setResetting(false); }
   }
 
@@ -116,6 +130,33 @@ export default function AccountManagement() {
       </AlertDialogContent>
     </AlertDialog>
 
+    <Dialog open={Boolean(resetFeedback)} onOpenChange={open => { if (!open) setResetFeedback(null); }}>
+      <DialogContent className="sm:max-w-md">
+        <DialogHeader>
+          <DialogTitle className={resetFeedback?.success ? "text-green-600" : "text-destructive"}>
+            {resetFeedback?.success ? "Password berhasil direset" : "Reset password gagal"}
+          </DialogTitle>
+          <DialogDescription>
+            {resetFeedback?.message}
+          </DialogDescription>
+        </DialogHeader>
+        {resetFeedback && (
+          <div className="space-y-2 rounded-lg border bg-muted/40 p-3 text-sm">
+            <div className="flex justify-between gap-4">
+              <span className="text-muted-foreground">Nama</span>
+              <span className="text-right font-medium">{resetFeedback.name}</span>
+            </div>
+            <div className="flex justify-between gap-4">
+              <span className="text-muted-foreground">NIK</span>
+              <span className="font-mono font-medium">{resetFeedback.nik}</span>
+            </div>
+          </div>
+        )}
+        <DialogFooter>
+          <Button onClick={() => setResetFeedback(null)}>Tutup</Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
 
   </section>;
 }
