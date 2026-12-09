@@ -414,7 +414,7 @@ ${sidebarOpen ? "translate-x-0" : "-translate-x-full"}
 							className="mt-2 w-full justify-center gap-2 text-destructive hover:bg-destructive/10 hover:text-destructive md:group-hover:justify-start"
 						>
 							<LogOut className="h-4 w-4 shrink-0" />
-							<span className="hidden md:inline md:max-w-0 md:overflow-hidden md:opacity-0 md:group-hover:max-w-[140px] md:group-hover:opacity-100 transition-all duration-200">Logout</span>
+							<span className="inline md:max-w-0 md:overflow-hidden md:opacity-0 md:group-hover:max-w-[140px] md:group-hover:opacity-100 transition-all duration-200">Logout</span>
 						</Button>
 					)}
 
