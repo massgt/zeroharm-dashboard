@@ -30,6 +30,8 @@ export function Layout({ children }: { children: React.ReactNode }) {
 	const [location, setLocation] = useLocation();
 	const [sidebarOpen, setSidebarOpen] = useState(false);
 	const [profileOpen, setProfileOpen] = useState(false);
+	const [sidebarProfileOpen, setSidebarProfileOpen] = useState(false);
+	const [settingsOpen, setSettingsOpen] = useState(false);
 	const { isAdmin, isAuthenticated, role, nik, displayName, jabatan, logout } = useAuth();
 	const { toast } = useToast();
 	const { query: globalSearch, setQuery: setGlobalSearch } = useGlobalSearch();
@@ -38,6 +40,8 @@ export function Layout({ children }: { children: React.ReactNode }) {
 		try {
 			await logout();
 			setProfileOpen(false);
+			setSidebarProfileOpen(false);
+			setSettingsOpen(false);
 			setSidebarOpen(false);
 			setLocation("/");
 			toast({
@@ -343,22 +347,25 @@ ${sidebarOpen ? "translate-x-0" : "-translate-x-full"}
             USER PROFILE
         ===================================================== */}
 				<div className="shrink-0 p-3 border-t border-sidebar-border ">
-					<div
+					<button
+						type="button"
+						aria-label="Buka menu profil"
+						aria-expanded={sidebarProfileOpen}
+						aria-controls="sidebar-profile-actions"
+						onClick={() => setSidebarProfileOpen(open => !open)}
 						className="
-                flex
+                flex w-full
                 items-center
                 justify-start
                 md:justify-center
                 md:group-hover:justify-start
-
                 p-2
                 md:px-0
                 md:group-hover:px-2
-
                 rounded-md
                 cursor-pointer
+                text-left
                 hover:bg-sidebar-accent
-
                 transition-all
                 duration-200
             "
@@ -385,24 +392,35 @@ ${sidebarOpen ? "translate-x-0" : "-translate-x-full"}
                 ml-3
                 overflow-hidden
                 whitespace-nowrap
-
+                text-left
                 md:max-w-0
                 md:opacity-0
-
                 md:group-hover:max-w-[150px]
                 md:group-hover:opacity-100
-
                 transition-all
                 duration-200
               "
 						>
 							<div className="text-sm font-medium truncate">{displayName}</div>
-
 							<div className="text-xs text-sidebar-foreground/60 truncate">
 								{jabatan} · {nik ?? "—"}
 							</div>
 						</div>
-					</div>
+					</button>
+
+					{isAuthenticated && sidebarProfileOpen && (
+						<div id="sidebar-profile-actions" className="mt-2">
+							<Button
+								variant="ghost"
+								onClick={() => void handleLogout()}
+								aria-label="Logout"
+								className="w-full justify-center gap-2 text-destructive hover:bg-destructive/10 hover:text-destructive md:group-hover:justify-start"
+							>
+								<LogOut className="h-4 w-4 shrink-0" />
+								<span className="inline md:max-w-0 md:overflow-hidden md:opacity-0 md:group-hover:max-w-[140px] md:group-hover:opacity-100 transition-all duration-200">Logout</span>
+							</Button>
+						</div>
+					)}
 
 					{/* Footer */}
 					<div
@@ -531,28 +549,31 @@ ${sidebarOpen ? "translate-x-0" : "-translate-x-full"}
 						>
 							<Bell className="h-5 w-5" />
 
-							<span
-								className="
-                  absolute
-                  top-1.5
-                  right-1.5
-                  h-2
-                  w-2
-                  rounded-full
-                  bg-destructive
-                  border
-                  border-card
-                "
-							/>
 						</Button>
 
-						<Button
-							variant="ghost"
-							size="icon"
-							className="hidden text-muted-foreground sm:inline-flex"
-						>
-							<Settings className="h-5 w-5" />
-						</Button>
+						<div className="relative hidden sm:block">
+							<Button
+								variant="ghost"
+								size="icon"
+								aria-label="Pengaturan"
+								aria-expanded={settingsOpen}
+								className="text-muted-foreground"
+								onClick={() => setSettingsOpen(open => !open)}
+							>
+								<Settings className="h-5 w-5" />
+							</Button>
+							{settingsOpen && isAuthenticated && (
+								<div className="absolute right-0 top-11 z-50 w-48 rounded-xl border bg-card p-2 shadow-xl">
+									<Button
+									variant="ghost"
+									className="w-full justify-start gap-2 text-destructive hover:bg-destructive/10 hover:text-destructive"
+									onClick={() => { setSettingsOpen(false); void handleLogout(); }}
+								>
+									<LogOut className="h-4 w-4" />Logout
+								</Button>
+								</div>
+							)}
+						</div>
 						{isAuthenticated ? (
 							<div className="relative flex items-center gap-2">
 								<span className="hidden text-sm text-muted-foreground lg:inline">Halo, <b className="text-foreground">{displayName}</b></span>

@@ -10,9 +10,10 @@ import {
 	useDeleteSafetyCampaign,
 } from "@/api-client";
 
-import type { SafetyCampaign } from "@/api-client/safety-campaign";
+import type { SafetyCampaign, SafetyCampaignImage } from "@/api-client/safety-campaign";
 
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { DataLoading } from "@/components/data-loading";
 
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -46,6 +47,8 @@ import {
 	Pencil,
 	X,
 	MoreVertical,
+	CheckCircle2,
+	AlertCircle,
 } from "lucide-react";
 
 import { Label } from "@/components/ui/label";
@@ -127,11 +130,7 @@ export default function SafetyCampaign() {
 					onAdd={() => setShowCreateDialog(true)}
 				/>
 
-				<Card>
-					<CardContent className="py-12 text-center text-muted-foreground">
-						Memuat data Safety Campaign...
-					</CardContent>
-				</Card>
+				<DataLoading variant="cards" title="Memuat Safety Campaign" description="Sedang mengambil daftar campaign dan poster." rows={3} />
 			</div>
 		);
 	}
@@ -440,24 +439,25 @@ function ManageCampaignImagesDialog({
 	onOpenChange: (open: boolean) => void;
 }) {
 	const { toast } = useToast();
-
 	const uploadImages = useUploadSafetyCampaignImages();
 	const deleteImage = useDeleteSafetyCampaignImage();
-
 	const [files, setFiles] = useState<File[]>([]);
+	const [posterImages, setPosterImages] = useState<SafetyCampaignImage[]>(campaign?.images ?? []);
+	const [deleteTarget, setDeleteTarget] = useState<SafetyCampaignImage | null>(null);
+	const [actionFeedback, setActionFeedback] = useState<{ title: string; description: string; success: boolean } | null>(null);
 
-	const images = campaign?.images ?? [];
-	const remainingSlots = Math.max(0, 10 - images.length);
+	useEffect(() => {
+		setPosterImages(campaign?.images ?? []);
+	}, [campaign?.id, campaign?.images]);
+
+	const remainingSlots = Math.max(0, 10 - posterImages.length);
 
 	const handleFilesChange = (event: React.ChangeEvent<HTMLInputElement>) => {
 		const selectedFiles = Array.from(event.target.files ?? []);
-
 		if (!selectedFiles.length) return;
 
 		const allowedFiles = selectedFiles.filter((file) =>
-			["image/png", "image/jpeg", "image/jpg", "image/webp"].includes(
-				file.type,
-			),
+			["image/png", "image/jpeg", "image/jpg", "image/webp"].includes(file.type),
 		);
 
 		if (allowedFiles.length !== selectedFiles.length) {
@@ -474,233 +474,200 @@ function ManageCampaignImagesDialog({
 				description: `Campaign ini masih dapat menambahkan ${remainingSlots} poster.`,
 				variant: "destructive",
 			});
-
 			setFiles(allowedFiles.slice(0, remainingSlots));
+			event.target.value = "";
 			return;
 		}
 
 		setFiles(allowedFiles);
+		event.target.value = "";
 	};
 
 	const handleUpload = async () => {
 		if (!campaign || files.length === 0) return;
-
 		try {
-			await uploadImages.mutateAsync({
+			const uploadedImages = await uploadImages.mutateAsync({
 				campaignId: campaign.id,
 				files,
 			});
-
-			toast({
+			setPosterImages((current) => [...current, ...uploadedImages]);
+			setActionFeedback({
 				title: "Poster berhasil ditambahkan",
-				description: `${files.length} poster berhasil diupload.`,
+				description: `${uploadedImages.length} poster berhasil diupload.`,
+				success: true,
 			});
-
 			setFiles([]);
 		} catch (error) {
 			console.error(error);
-
-			toast({
+			setActionFeedback({
 				title: "Gagal upload poster",
-				description: "Poster tidak berhasil ditambahkan.",
-				variant: "destructive",
+				description: error instanceof Error ? error.message : "Poster tidak berhasil ditambahkan.",
+				success: false,
 			});
 		}
 	};
 
-	const handleDelete = async (imageId: number) => {
-		if (!campaign) return;
-
-		const confirmed = window.confirm(
-			"Hapus poster ini? Poster akan dihapus secara permanen.",
-		);
-
-		if (!confirmed) return;
-
+	const handleDelete = async () => {
+		if (!campaign || !deleteTarget) return;
 		try {
 			await deleteImage.mutateAsync({
 				campaignId: campaign.id,
-				imageId,
+				imageId: deleteTarget.id,
 			});
-
-			toast({
-				title: "Poster dihapus",
-				description: "Poster berhasil dihapus.",
+			setPosterImages((current) => current.filter((image) => image.id !== deleteTarget.id));
+			setActionFeedback({
+				title: "Poster berhasil dihapus",
+				description: "Poster sudah dihapus dari Safety Campaign.",
+				success: true,
 			});
+			setDeleteTarget(null);
 		} catch (error) {
 			console.error(error);
-
-			toast({
+			setActionFeedback({
 				title: "Gagal menghapus poster",
-				description: "Poster tidak berhasil dihapus.",
-				variant: "destructive",
+				description: error instanceof Error ? error.message : "Poster tidak berhasil dihapus.",
+				success: false,
 			});
 		}
 	};
 
 	const handleClose = () => {
 		setFiles([]);
+		setDeleteTarget(null);
 		onOpenChange(false);
 	};
 
 	return (
-		<Dialog open={open} onOpenChange={onOpenChange}>
-			<DialogContent className="w-[calc(100%-1.5rem)] max-w-4xl max-h-[90vh] overflow-y-auto p-4 sm:p-6">
-				<DialogHeader>
-					<DialogTitle className="text-base sm:text-lg">
-						Kelola Poster
-					</DialogTitle>
+		<>
+			<Dialog open={open} onOpenChange={(value) => { if (!value) handleClose(); }}>
+				<DialogContent className="w-[calc(100%-1.5rem)] max-w-4xl max-h-[90vh] overflow-y-auto p-4 sm:p-6">
+					<DialogHeader>
+						<DialogTitle className="text-base sm:text-lg">Kelola Poster</DialogTitle>
+						<DialogDescription className="text-xs sm:text-sm">
+							Kelola poster untuk campaign{" "}
+							<span className="font-semibold text-foreground">{campaign?.title}</span>
+						</DialogDescription>
+					</DialogHeader>
 
-					<DialogDescription className="text-xs sm:text-sm">
-						Kelola poster untuk campaign{" "}
-						<span className="font-semibold text-foreground">
-							{campaign?.title}
-						</span>
-					</DialogDescription>
-				</DialogHeader>
-
-				<div className="space-y-6">
-					{/* Existing Posters */}
-					<div>
-						<div className="mb-3 flex items-start justify-between gap-3">
-							<div>
-								<h3 className="font-semibold">Poster Campaign</h3>
-								<p className="text-sm text-muted-foreground">
-									{images.length} dari 10 poster
-								</p>
+					<div className="space-y-6">
+						<div>
+							<div className="mb-3 flex items-start justify-between gap-3">
+								<div>
+									<h3 className="font-semibold">Poster Campaign</h3>
+									<p className="text-sm text-muted-foreground">{posterImages.length} dari 10 poster</p>
+								</div>
+								<Badge className="shrink-0" variant={posterImages.length >= 10 ? "destructive" : "secondary"}>
+									{posterImages.length}/10
+								</Badge>
 							</div>
 
-							<Badge
-								className="shrink-0"
-								variant={images.length >= 10 ? "destructive" : "secondary"}
-							>
-								{images.length}/10
-							</Badge>
+							{posterImages.length === 0 ? (
+								<div className="flex min-h-[180px] items-center justify-center rounded-lg border border-dashed">
+									<div className="text-center">
+										<ImageIcon className="mx-auto mb-2 h-10 w-10 text-muted-foreground" />
+										<p className="font-medium">Belum ada poster</p>
+										<p className="text-sm text-muted-foreground">Tambahkan poster menggunakan form di bawah.</p>
+									</div>
+								</div>
+							) : (
+								<div className="grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3 lg:grid-cols-4">
+									{posterImages.map((image, index) => (
+										<div key={image.id} className="group relative overflow-hidden rounded-lg border bg-muted">
+											<img
+												src={getSafetyCampaignImageUrl(image.filePath)}
+												alt={`Poster ${index + 1}`}
+												className="aspect-[3/4] w-full object-cover"
+											/>
+											<div className="absolute left-2 top-2">
+												<Badge variant="secondary">Poster {index + 1}</Badge>
+											</div>
+											<button
+												type="button"
+												onClick={() => setDeleteTarget(image)}
+												disabled={deleteImage.isPending}
+												className="absolute right-2 top-2 flex h-8 w-8 items-center justify-center rounded-full bg-destructive text-destructive-foreground shadow-md transition-opacity disabled:pointer-events-none disabled:opacity-50 sm:opacity-0 sm:group-hover:opacity-100"
+												title="Hapus poster"
+												aria-label={`Hapus poster ${index + 1}`}
+											>
+												<Trash2 className="h-4 w-4" />
+											</button>
+										</div>
+									))}
+								</div>
+							)}
 						</div>
 
-						{images.length === 0 ? (
-							<div className="flex min-h-[180px] items-center justify-center rounded-lg border border-dashed">
-								<div className="text-center">
-									<ImageIcon className="mx-auto mb-2 h-10 w-10 text-muted-foreground" />
-									<p className="font-medium">Belum ada poster</p>
-									<p className="text-sm text-muted-foreground">
-										Tambahkan poster menggunakan form di bawah.
-									</p>
+						{remainingSlots > 0 && (
+							<div className="rounded-lg border p-4">
+								<div className="mb-3">
+									<h3 className="font-semibold">Tambah Poster</h3>
+									<p className="text-sm text-muted-foreground">Tambahkan hingga {remainingSlots} poster lagi.</p>
 								</div>
-							</div>
-						) : (
-							<div className="grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3 lg:grid-cols-4">
-								{images.map((image, index) => (
-									<div
-										key={image.id}
-										className="group relative overflow-hidden rounded-lg border bg-muted"
-									>
-										<img
-											src={getSafetyCampaignImageUrl(image.filePath)}
-											alt={`Poster ${index + 1}`}
-											className="aspect-[3/4] w-full object-cover"
-										/>
-
-										<div className="absolute left-2 top-2">
-											<Badge variant="secondary">Poster {index + 1}</Badge>
+								<Input type="file" accept="image/png,image/jpeg,image/webp" multiple onChange={handleFilesChange} />
+								{files.length > 0 && (
+									<div className="mt-3 space-y-2">
+										<p className="text-sm font-medium">{files.length} file dipilih</p>
+										<div className="space-y-1">
+											{files.map((file) => (
+												<div key={`${file.name}-${file.size}`} className="flex min-w-0 items-center justify-between gap-3 rounded-md bg-muted px-3 py-2 text-sm">
+													<span className="truncate">{file.name}</span>
+													<span className="ml-3 shrink-0 text-muted-foreground">{(file.size / 1024 / 1024).toFixed(1)} MB</span>
+												</div>
+											))}
 										</div>
-
-										<button
-											type="button"
-											onClick={() => handleDelete(image.id)}
-											disabled={deleteImage.isPending}
-											className="
-	absolute right-2 top-2
-	flex h-8 w-8 items-center justify-center
-	rounded-full
-	bg-destructive text-destructive-foreground
-	opacity-100
-	sm:opacity-0
-	sm:group-hover:opacity-100
-	shadow-md
-	transition-opacity
-	disabled:pointer-events-none
-	disabled:opacity-50
-"
-											title="Hapus poster"
-										>
-											<Trash2 className="h-4 w-4" />
-										</button>
+										<Button type="button" onClick={handleUpload} disabled={uploadImages.isPending} className="mt-2">
+											<Upload className="mr-2 h-4 w-4" />
+											{uploadImages.isPending ? "Mengupload..." : `Upload ${files.length} Poster`}
+										</Button>
 									</div>
-								))}
+								)}
+							</div>
+						)}
+
+						{remainingSlots === 0 && (
+							<div className="rounded-lg border border-amber-300 bg-amber-50 p-4 text-sm text-amber-800">
+								Maksimal 10 poster telah tercapai. Hapus poster terlebih dahulu jika ingin menambahkan poster baru.
 							</div>
 						)}
 					</div>
 
-					{/* Upload */}
-					{remainingSlots > 0 && (
-						<div className="rounded-lg border p-4">
-							<div className="mb-3">
-								<h3 className="font-semibold">Tambah Poster</h3>
-								<p className="text-sm text-muted-foreground">
-									Tambahkan hingga {remainingSlots} poster lagi.
-								</p>
-							</div>
+					<DialogFooter>
+						<Button type="button" onClick={handleClose}>Selesai</Button>
+					</DialogFooter>
+				</DialogContent>
+			</Dialog>
 
-							<Input
-								type="file"
-								accept="image/png,image/jpeg,image/webp"
-								multiple
-								onChange={handleFilesChange}
-							/>
-
-							{files.length > 0 && (
-								<div className="mt-3 space-y-2">
-									<p className="text-sm font-medium">
-										{files.length} file dipilih
-									</p>
-
-									<div className="space-y-1">
-										{files.map((file) => (
-											<div
-												key={`${file.name}-${file.size}`}
-												className="flex min-w-0 items-center justify-between gap-3 rounded-md bg-muted px-3 py-2 text-sm"
-											>
-												<span className="truncate">{file.name}</span>
-
-												<span className="ml-3 shrink-0 text-muted-foreground">
-													{(file.size / 1024 / 1024).toFixed(1)} MB
-												</span>
-											</div>
-										))}
-									</div>
-
-									<Button
-										type="button"
-										onClick={handleUpload}
-										disabled={uploadImages.isPending}
-										className="mt-2"
-									>
-										<Upload className="mr-2 h-4 w-4" />
-										{uploadImages.isPending
-											? "Mengupload..."
-											: `Upload ${files.length} Poster`}
-									</Button>
-								</div>
-							)}
-						</div>
-					)}
-
-					{remainingSlots === 0 && (
-						<div className="rounded-lg border border-amber-300 bg-amber-50 p-4 text-sm text-amber-800">
-							Maksimal 10 poster telah tercapai. Hapus poster terlebih dahulu
-							jika ingin menambahkan poster baru.
-						</div>
-					)}
-				</div>
-
-				<DialogFooter>
-					<Button type="button" onClick={handleClose}>
-						Selesai
-					</Button>
-				</DialogFooter>
-			</DialogContent>
-		</Dialog>
+			<Dialog open={deleteTarget !== null} onOpenChange={(value) => { if (!value && !deleteImage.isPending) setDeleteTarget(null); }}>
+				<DialogContent className="max-w-md">
+					<DialogHeader>
+						<DialogTitle>Hapus poster?</DialogTitle>
+						<DialogDescription>
+							Poster ini akan dihapus secara permanen dari campaign <span className="font-semibold text-foreground">{campaign?.title}</span>. Tindakan ini tidak dapat dibatalkan.
+						</DialogDescription>
+					</DialogHeader>
+					<DialogFooter className="flex-col-reverse gap-2 sm:flex-row">
+						<Button type="button" variant="outline" onClick={() => setDeleteTarget(null)} disabled={deleteImage.isPending}>Batal</Button>
+						<Button type="button" variant="destructive" onClick={() => void handleDelete()} disabled={deleteImage.isPending}>
+							{deleteImage.isPending ? "Menghapus..." : "Ya, Hapus Poster"}
+						</Button>
+					</DialogFooter>
+				</DialogContent>
+			</Dialog>
+			<Dialog open={actionFeedback !== null} onOpenChange={(value) => { if (!value) setActionFeedback(null); }}>
+				<DialogContent className="w-[calc(100%-1.5rem)] max-w-md">
+					<div className={"mx-auto flex h-16 w-16 items-center justify-center rounded-full " + (actionFeedback?.success ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300" : "bg-rose-100 text-rose-700 dark:bg-rose-950/40 dark:text-rose-300")}>
+						{actionFeedback?.success ? <CheckCircle2 className="h-8 w-8" /> : <AlertCircle className="h-8 w-8" />}
+					</div>
+					<DialogHeader className="text-center sm:text-center">
+						<DialogTitle>{actionFeedback?.title}</DialogTitle>
+						<DialogDescription>{actionFeedback?.description}</DialogDescription>
+					</DialogHeader>
+					<DialogFooter>
+						<Button className="w-full sm:w-auto" onClick={() => setActionFeedback(null)}>Mengerti</Button>
+					</DialogFooter>
+				</DialogContent>
+			</Dialog>
+		</>
 	);
 }
 
@@ -1178,6 +1145,8 @@ function EditCampaignDialog({
 	const [endDate, setEndDate] = useState("");
 	const [isActive, setIsActive] = useState(true);
 	const [files, setFiles] = useState<File[]>([]);
+	const [deleteImageTarget, setDeleteImageTarget] = useState<number | null>(null);
+	const [deleteImageFeedback, setDeleteImageFeedback] = useState<{ title: string; description: string; success: boolean; closeEditor?: boolean } | null>(null);
 
 	useEffect(() => {
 		if (!campaign) return;
@@ -1247,58 +1216,40 @@ function EditCampaignDialog({
 				});
 			}
 
-			toast({
-				title: "Berhasil",
-				description: "Safety Campaign berhasil diperbarui.",
+			setDeleteImageFeedback({
+				title: "Safety Campaign berhasil diperbarui",
+				description: files.length > 0
+					? "Informasi campaign dan poster berhasil disimpan."
+					: "Informasi Safety Campaign berhasil diperbarui.",
+				success: true,
+				closeEditor: true,
 			});
 
 			setFiles([]);
-			onOpenChange(false);
 		} catch (error) {
 			console.error(error);
 
-			toast({
-				title: "Gagal",
-				description:
-					error instanceof Error
-						? error.message
-						: "Gagal memperbarui Safety Campaign.",
-				variant: "destructive",
+			setDeleteImageFeedback({
+				title: "Gagal memperbarui Safety Campaign",
+				description: error instanceof Error ? error.message : "Gagal memperbarui Safety Campaign.",
+				success: false,
 			});
 		}
 	};
 
-	const handleDeleteImage = async (imageId: number) => {
-		if (!campaign) {
-			return;
-		}
-		const confirmed = window.confirm(
-			"Apakah kamu yakin ingin menghapus poster ini?",
-		);
+	const handleDeleteImage = (imageId: number) => {
+		setDeleteImageTarget(imageId);
+	};
 
-		if (!confirmed) {
-			return;
-		}
-
+	const confirmDeleteImage = async () => {
+		if (!campaign || deleteImageTarget === null) return;
 		try {
-			await deleteImage.mutateAsync({
-				campaignId: campaign.id,
-				imageId,
-			});
-
-			toast({
-				title: "Poster dihapus",
-				description: "Poster berhasil dihapus dari campaign.",
-			});
+			await deleteImage.mutateAsync({ campaignId: campaign.id, imageId: deleteImageTarget });
+			setDeleteImageTarget(null);
+			setDeleteImageFeedback({ title: "Poster berhasil dihapus", description: "Poster sudah dihapus dari Safety Campaign.", success: true });
 		} catch (error) {
 			console.error(error);
-
-			toast({
-				title: "Gagal",
-				description:
-					error instanceof Error ? error.message : "Gagal menghapus poster.",
-				variant: "destructive",
-			});
+			setDeleteImageFeedback({ title: "Gagal menghapus poster", description: error instanceof Error ? error.message : "Terjadi kesalahan saat menghapus poster.", success: false });
 		}
 	};
 
@@ -1307,6 +1258,7 @@ function EditCampaignDialog({
 	}
 
 	return (
+		<>
 		<Dialog open={open} onOpenChange={onOpenChange}>
 			<DialogContent className="w-[calc(100%-1.5rem)] max-h-[90vh] overflow-y-auto p-4 sm:max-w-3xl sm:p-6">
 				<DialogHeader>
@@ -1532,6 +1484,40 @@ function EditCampaignDialog({
 				</DialogFooter>
 			</DialogContent>
 		</Dialog>
+		<Dialog open={deleteImageTarget !== null} onOpenChange={(value) => { if (!value && !deleteImage.isPending) setDeleteImageTarget(null); }}>
+			<DialogContent className="w-[calc(100%-1.5rem)] max-w-md">
+				<div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-rose-100 text-rose-600 dark:bg-rose-950/40 dark:text-rose-300">
+					<Trash2 className="h-6 w-6" />
+				</div>
+				<DialogHeader className="text-center sm:text-center">
+					<DialogTitle>Hapus poster?</DialogTitle>
+					<DialogDescription>Poster ini akan dihapus permanen dari campaign <span className="font-semibold text-foreground">{campaign?.title}</span>. Tindakan ini tidak dapat dibatalkan.</DialogDescription>
+				</DialogHeader>
+				<DialogFooter className="flex-col-reverse gap-2 sm:flex-row">
+					<Button type="button" variant="outline" onClick={() => setDeleteImageTarget(null)} disabled={deleteImage.isPending}>Batal</Button>
+					<Button type="button" variant="destructive" onClick={() => void confirmDeleteImage()} disabled={deleteImage.isPending}>{deleteImage.isPending ? "Menghapus..." : "Ya, Hapus Poster"}</Button>
+				</DialogFooter>
+			</DialogContent>
+		</Dialog>
+		<Dialog open={deleteImageFeedback !== null} onOpenChange={(value) => { if (!value) setDeleteImageFeedback(null); }}>
+			<DialogContent className="w-[calc(100%-1.5rem)] max-w-md">
+				<div className={"mx-auto flex h-16 w-16 items-center justify-center rounded-full " + (deleteImageFeedback?.success ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300" : "bg-rose-100 text-rose-700 dark:bg-rose-950/40 dark:text-rose-300")}>
+					{deleteImageFeedback?.success ? <CheckCircle2 className="h-8 w-8" /> : <AlertCircle className="h-8 w-8" />}
+				</div>
+				<DialogHeader className="text-center sm:text-center">
+					<DialogTitle>{deleteImageFeedback?.title}</DialogTitle>
+					<DialogDescription>{deleteImageFeedback?.description}</DialogDescription>
+				</DialogHeader>
+				<DialogFooter>
+					<Button className="w-full sm:w-auto" onClick={() => {
+						const shouldCloseEditor = deleteImageFeedback?.closeEditor ?? false;
+						setDeleteImageFeedback(null);
+						if (shouldCloseEditor) onOpenChange(false);
+					}}>Mengerti</Button>
+				</DialogFooter>
+			</DialogContent>
+		</Dialog>
+		</>
 	);
 }
 

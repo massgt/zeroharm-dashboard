@@ -3,6 +3,7 @@ import type { FormEvent } from "react";
 import { customFetch } from "@/api-client/custom-fetch";
 import { useAuth } from "@/auth/auth-context";
 import { Button } from "@/components/ui/button";
+import { DataLoading } from "@/components/data-loading";
 import { Input } from "@/components/ui/input";
 import { useToast } from "@/hooks/use-toast";
 
@@ -11,6 +12,22 @@ type Question = { id: string; sequenceNo: number; questionText: string; answerTy
 type Questionnaire = { id: string; title: string; description?: string | null; category: string; questions: Question[] };
 type Answer = { answerBoolean?: boolean; answerText?: string; answerNumber?: number; selectedOptionIds?: string[]; note?: string };
 type Submission = { id: string; nik: string; eventDate: string; shift: "DAY" | "NIGHT"; category: string; submittedAt: string; totalScore: number; fatigueStatus: string; answers: Answer[] };
+const localTodayWita = () => {
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Makassar", year: "numeric", month: "2-digit", day: "2-digit",
+  }).formatToParts(new Date());
+  const value = (type: string) => parts.find(part => part.type === type)?.value ?? "00";
+  return `${value("year")}-${value("month")}-${value("day")}`;
+};
+const getWitaShift = (): "DAY" | "NIGHT" => {
+  const parts = new Intl.DateTimeFormat("en-GB", {
+    timeZone: "Asia/Makassar", hour: "2-digit", minute: "2-digit", hourCycle: "h23",
+  }).formatToParts(new Date());
+  const hour = Number(parts.find(part => part.type === "hour")?.value ?? 0);
+  const minute = Number(parts.find(part => part.type === "minute")?.value ?? 0);
+  const totalMinutes = hour * 60 + minute;
+  return totalMinutes >= 7 * 60 && totalMinutes < 19 * 60 ? "DAY" : "NIGHT";
+};
 const statusLabel = (status: string) => status === "AMAN_BEKERJA" ? "Aman Bekerja" : status === "PENGAWASAN_PRIBADI" ? "Di Bawah Pengawasan Pribadi" : status === "PENGAWASAN_PENGAWAS" ? "Di Bawah Pengawasan Pengawas" : "Tidak Dapat Bekerja";
 const formatDate = (value: string) => { const [y,m,d] = value.slice(0,10).split("-").map(Number); return new Date(y,m-1,d).toLocaleDateString("id-ID",{day:"2-digit",month:"long",year:"numeric"}); };
 const statusTone = (status: string) => status === "AMAN_BEKERJA" ? "border-emerald-200 bg-emerald-50 text-emerald-800" : status === "PENGAWASAN_PRIBADI" ? "border-amber-200 bg-amber-50 text-amber-800" : status === "PENGAWASAN_PENGAWAS" ? "border-orange-200 bg-orange-50 text-orange-800" : "border-rose-200 bg-rose-50 text-rose-800";
@@ -22,8 +39,8 @@ export default function FTW() {
   const { toast } = useToast();
   const [form, setForm] = useState<Questionnaire | null>(null);
   const [answers, setAnswers] = useState<Record<string, Answer>>({});
-  const [eventDate, setEventDate] = useState(new Date().toLocaleDateString("en-CA"));
-  const [shift, setShift] = useState<"DAY" | "NIGHT">("DAY");
+  const [eventDate, setEventDate] = useState(localTodayWita);
+  const [shift, setShift] = useState<"DAY" | "NIGHT">(getWitaShift);
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
@@ -31,6 +48,12 @@ export default function FTW() {
   const [submittedSummary, setSubmittedSummary] = useState<Submission | null>(null);
   const canUseFtw = ["admin", "pjo", "supervisor", "worker"].includes(role);
   const canMonitor = ["admin", "pjo", "supervisor"].includes(role);
+  const [, setClockTick] = useState(0);
+
+  useEffect(() => {
+    const timer = window.setInterval(() => setClockTick(tick => tick + 1), 30_000);
+    return () => window.clearInterval(timer);
+  }, []);
 
   useEffect(() => {
     if (!isAuthenticated || !canUseFtw) {
@@ -51,6 +74,17 @@ export default function FTW() {
     return () => { active = false; };
   }, [isAuthenticated, role, canUseFtw]);
 
+  const todayWita = localTodayWita();
+  const currentWitaShift = getWitaShift();
+  const isPastEventDate = eventDate < todayWita;
+  const isFutureEventDate = eventDate > todayWita;
+  const canSelectFtwShift = (value: "DAY" | "NIGHT") =>
+    isPastEventDate || (!isFutureEventDate && value === currentWitaShift);
+
+  useEffect(() => {
+    if (!isPastEventDate && shift !== currentWitaShift) setShift(currentWitaShift);
+  }, [eventDate, currentWitaShift, shift]);
+
   const alreadySubmitted = history.find(item => item.nik === nik && item.eventDate === eventDate && item.shift === shift);
   const requiredCount = form?.questions.filter(q => q.isRequired).length ?? 0;
   const answeredCount = useMemo(() => form?.questions.filter(q => q.isRequired).filter(q => {
@@ -69,6 +103,12 @@ export default function FTW() {
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!form) return;
+    if (isFutureEventDate || !canSelectFtwShift(shift)) {
+      const message = "Pengisian FTW hanya dapat dilakukan pada shift yang sedang berjalan sesuai waktu WITA.";
+      setError(message);
+      toast({ title: "Shift belum dimulai", description: message, variant: "destructive" });
+      return;
+    }
     setError(""); setSubmitting(true);
     try {
       const payload = form.questions.filter(q => {
@@ -97,7 +137,7 @@ export default function FTW() {
   if (!canUseFtw) return <div className="rounded-lg border p-6">Akun Anda tidak memiliki akses untuk FTW.</div>;
 
   const formContent = loading ? (
-    <p className="text-sm text-muted-foreground">Memuat formulir...</p>
+    <DataLoading variant="form" title="Memuat formulir FTW" description="Sedang mengambil pertanyaan dan konfigurasi pemeriksaan." />
   ) : !form ? (
     <div className="rounded-lg border p-4 text-sm">{error || "Formulir FTW aktif belum tersedia."}</div>
   ) : (
@@ -107,7 +147,7 @@ export default function FTW() {
         {form.description && <p className="text-sm text-muted-foreground">{form.description}</p>}
         <div className="grid gap-3 sm:grid-cols-2">
           <div><label className="mb-1 block text-sm font-medium">Tanggal Pemeriksaan</label><Input type="date" value={eventDate} onChange={e => setEventDate(e.target.value)} required /></div>
-          <div><label className="mb-1 block text-sm font-medium">Shift</label><select className="h-10 w-full rounded-md border bg-background px-3 text-sm" value={shift} onChange={e => setShift(e.target.value as "DAY" | "NIGHT")}><option value="DAY">Day Shift</option><option value="NIGHT">Night Shift</option></select></div>
+          <div><label className="mb-1 block text-sm font-medium">Shift</label><select className="h-10 w-full rounded-md border bg-background px-3 text-sm" value={shift} onChange={e => { const next = e.target.value as "DAY" | "NIGHT"; if (canSelectFtwShift(next)) setShift(next); }}><option value="DAY" disabled={!canSelectFtwShift("DAY")}>Day Shift · 07:00–18:59 WITA</option><option value="NIGHT" disabled={!canSelectFtwShift("NIGHT")}>Night Shift · 19:00–06:59 WITA</option></select><p className="mt-1 text-xs text-muted-foreground">{isPastEventDate ? "Tanggal sebelumnya: kedua shift dapat dipilih." : isFutureEventDate ? "Tanggal mendatang belum dapat diisi." : `Shift aktif saat ini: ${currentWitaShift === "DAY" ? "Day Shift (07:00–18:59)" : "Night Shift (19:00–06:59)"} WITA.`}</p></div>
         </div>
         <div className="flex items-center justify-between gap-3"><p className="text-xs text-slate-600">Kategori: General · Terjawab: {alreadySubmitted ? requiredCount : answeredCount}/{requiredCount} pertanyaan wajib</p><span className={`rounded-full px-3 py-1 text-xs font-semibold ${alreadySubmitted ? "bg-emerald-100 text-emerald-800" : "bg-sky-100 text-sky-800"}`}>{alreadySubmitted ? "Sudah diisi" : "Wajib diisi"}</span></div>
       </div>
