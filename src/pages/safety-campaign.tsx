@@ -13,6 +13,7 @@ import {
 import type { SafetyCampaign, SafetyCampaignImage } from "@/api-client/safety-campaign";
 
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { DataLoading } from "@/components/data-loading";
 
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -46,6 +47,8 @@ import {
 	Pencil,
 	X,
 	MoreVertical,
+	CheckCircle2,
+	AlertCircle,
 } from "lucide-react";
 
 import { Label } from "@/components/ui/label";
@@ -127,11 +130,7 @@ export default function SafetyCampaign() {
 					onAdd={() => setShowCreateDialog(true)}
 				/>
 
-				<Card>
-					<CardContent className="py-12 text-center text-muted-foreground">
-						Memuat data Safety Campaign...
-					</CardContent>
-				</Card>
+				<DataLoading variant="cards" title="Memuat Safety Campaign" description="Sedang mengambil daftar campaign dan poster." rows={3} />
 			</div>
 		);
 	}
@@ -1130,6 +1129,7 @@ function EditCampaignDialog({
 	const [isActive, setIsActive] = useState(true);
 	const [files, setFiles] = useState<File[]>([]);
 	const [deleteImageTarget, setDeleteImageTarget] = useState<number | null>(null);
+	const [deleteImageFeedback, setDeleteImageFeedback] = useState<{ title: string; description: string; success: boolean } | null>(null);
 
 	useEffect(() => {
 		if (!campaign) return;
@@ -1229,10 +1229,10 @@ function EditCampaignDialog({
 		try {
 			await deleteImage.mutateAsync({ campaignId: campaign.id, imageId: deleteImageTarget });
 			setDeleteImageTarget(null);
-			toast({ title: "Poster dihapus", description: "Poster berhasil dihapus dari campaign." });
+			setDeleteImageFeedback({ title: "Poster berhasil dihapus", description: "Poster sudah dihapus dari Safety Campaign.", success: true });
 		} catch (error) {
 			console.error(error);
-			toast({ title: "Gagal menghapus poster", description: error instanceof Error ? error.message : "Gagal menghapus poster.", variant: "destructive" });
+			setDeleteImageFeedback({ title: "Gagal menghapus poster", description: error instanceof Error ? error.message : "Terjadi kesalahan saat menghapus poster.", success: false });
 		}
 	};
 
@@ -1479,6 +1479,20 @@ function EditCampaignDialog({
 				<DialogFooter className="flex-col-reverse gap-2 sm:flex-row">
 					<Button type="button" variant="outline" onClick={() => setDeleteImageTarget(null)} disabled={deleteImage.isPending}>Batal</Button>
 					<Button type="button" variant="destructive" onClick={() => void confirmDeleteImage()} disabled={deleteImage.isPending}>{deleteImage.isPending ? "Menghapus..." : "Ya, Hapus Poster"}</Button>
+				</DialogFooter>
+			</DialogContent>
+		</Dialog>
+		<Dialog open={deleteImageFeedback !== null} onOpenChange={(value) => { if (!value) setDeleteImageFeedback(null); }}>
+			<DialogContent className="w-[calc(100%-1.5rem)] max-w-md">
+				<div className={"mx-auto flex h-16 w-16 items-center justify-center rounded-full " + (deleteImageFeedback?.success ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300" : "bg-rose-100 text-rose-700 dark:bg-rose-950/40 dark:text-rose-300")}>
+					{deleteImageFeedback?.success ? <CheckCircle2 className="h-8 w-8" /> : <AlertCircle className="h-8 w-8" />}
+				</div>
+				<DialogHeader className="text-center sm:text-center">
+					<DialogTitle>{deleteImageFeedback?.title}</DialogTitle>
+					<DialogDescription>{deleteImageFeedback?.description}</DialogDescription>
+				</DialogHeader>
+				<DialogFooter>
+					<Button className="w-full sm:w-auto" onClick={() => setDeleteImageFeedback(null)}>Mengerti</Button>
 				</DialogFooter>
 			</DialogContent>
 		</Dialog>
