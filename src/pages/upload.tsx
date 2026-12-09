@@ -194,7 +194,7 @@ export default function UploadData() {
 		const CHUNK_SIZE = 20 * 1024 * 1024; // 20 MB
 		const totalChunks = Math.ceil(selectedFile.size / CHUNK_SIZE);
 		const sessionId = crypto.randomUUID();
-		const apiUrl = import.meta.env.VITE_API_URL || "";
+		
 
 		setIsUploading(true);
 
@@ -402,7 +402,7 @@ export default function UploadData() {
 		try {
 			const apiUrl = import.meta.env.VITE_API_URL || "";
 
-			const response = await fetch(`${apiUrl}/api/upload/google-sheet`, {
+			const response = await fetch("/api/upload/google-sheet", {
 				method: "POST",
 				credentials: "include",
 				headers: {
@@ -517,7 +517,7 @@ export default function UploadData() {
 
 		try {
 			const apiUrl = import.meta.env.VITE_API_URL || "";
-			const response = await fetch(`${apiUrl}/api/uploads/${uploadId}`, {
+			const response = await fetch(`/api/uploads/${uploadId}`, {
 				method: "DELETE",
 				credentials: "include",
 			});
