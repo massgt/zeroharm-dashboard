@@ -2,12 +2,12 @@ import { useCallback, useEffect, useState } from "react";
 import { customFetch } from "@/api-client/custom-fetch";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/auth/auth-context";
-import { Copy, KeyRound, RefreshCw, Search } from "lucide-react";
+import { KeyRound, RefreshCw, Search } from "lucide-react";
 
 type Account = {
   id: string;
@@ -20,7 +20,7 @@ type Account = {
   lastLoginAt: string | null;
 };
 
-type ResetResult = { reset: boolean; temporaryPassword: string; mustChangePassword: boolean };
+type ResetResult = { reset: boolean; mustChangePassword: boolean };
 
 const roleLabel = (role: string) => role === "admin" ? "HSE / Admin" : role === "pjo" ? "PJO" : role === "supervisor" ? "Pengawas" : role.toUpperCase();
 
@@ -32,8 +32,7 @@ export default function AccountManagement() {
   const [search, setSearch] = useState("");
   const [selected, setSelected] = useState<Account | null>(null);
   const [resetting, setResetting] = useState(false);
-  const [temporaryPassword, setTemporaryPassword] = useState("");
-  const [passwordDialogOpen, setPasswordDialogOpen] = useState(false);
+  const [resetFeedback, setResetFeedback] = useState<{ success: boolean; name: string; nik: string; message: string } | null>(null);
 
   const loadAccounts = useCallback(async () => {
     setLoading(true);
@@ -54,28 +53,29 @@ export default function AccountManagement() {
 
   async function handleReset() {
     if (!selected) return;
+    const account = selected;
     setResetting(true);
     try {
-      const result = await customFetch<ResetResult>(`/api/accounts/${selected.id}/reset-password`, {
+      await customFetch<ResetResult>(`/api/accounts/${account.id}/reset-password`, {
         method: "POST", responseType: "json", credentials: "include",
       });
-      setTemporaryPassword(result.temporaryPassword);
       setSelected(null);
-      setPasswordDialogOpen(true);
-      toast({ title: "Password berhasil direset", description: "Password sementara hanya ditampilkan satu kali." });
-      await loadAccounts();
+      setResetFeedback({
+        success: true,
+        name: account.name || account.username,
+        nik: account.nik || "—",
+        message: "Pengguna dapat login menggunakan NIK sebagai password, lalu wajib menggantinya.",
+      });
+      void loadAccounts();
     } catch (error) {
-      toast({ title: "Reset password gagal", description: error instanceof Error ? error.message : "Terjadi kesalahan.", variant: "destructive" });
+      setSelected(null);
+      setResetFeedback({
+        success: false,
+        name: account.name || account.username,
+        nik: account.nik || "—",
+        message: error instanceof Error ? error.message : "Terjadi kesalahan saat mereset password.",
+      });
     } finally { setResetting(false); }
-  }
-
-  async function copyPassword() {
-    try {
-      await navigator.clipboard.writeText(temporaryPassword);
-      toast({ title: "Password disalin", description: "Berikan password sementara kepada pengguna melalui jalur komunikasi yang aman." });
-    } catch {
-      toast({ title: "Tidak dapat menyalin", description: "Silakan salin password sementara secara manual.", variant: "destructive" });
-    }
   }
 
   return <section className="space-y-4">
@@ -108,7 +108,7 @@ export default function AccountManagement() {
                 <td className="px-4 py-3">{roleLabel(account.role)}</td>
                 <td className="px-4 py-3"><Badge variant={account.isActive ? "default" : "secondary"}>{account.isActive ? "Aktif" : "Nonaktif"}</Badge></td>
                 <td className="px-4 py-3 text-muted-foreground">{account.lastLoginAt ? new Date(account.lastLoginAt).toLocaleString("id-ID") : "Belum pernah login"}</td>
-                <td className="px-4 py-3 text-right"><Button size="sm" variant="outline" disabled={!account.isActive || account.id === accountId} onClick={() => setSelected(account)}><KeyRound className="mr-2 h-4 w-4"/>Reset Password</Button></td>
+                <td className="px-4 py-3 text-right"><Button size="sm" variant="outline" disabled={!account.isActive || !account.nik || account.id === accountId} onClick={() => setSelected(account)}><KeyRound className="mr-2 h-4 w-4"/>Reset Password</Button></td>
               </tr>)}
             </tbody>
           </table>
@@ -120,7 +120,7 @@ export default function AccountManagement() {
         <AlertDialogHeader>
           <AlertDialogTitle>Reset password pengguna?</AlertDialogTitle>
           <AlertDialogDescription>
-            Password akun {selected?.username} (NIK {selected?.nik ?? "—"}) akan diganti dengan password sementara. Admin dapat mereset akun admin lain, tetapi tidak dapat mereset akunnya sendiri. Pengguna wajib membuat password baru saat login berikutnya dan sesi aktif sebelumnya akan dicabut.
+            Password akun {selected?.username} akan direset menggunakan NIK karyawan sebagai password sementara. Pengguna wajib mengganti password setelah login berikutnya. Sesi aktif sebelumnya akan dicabut.
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
@@ -130,18 +130,33 @@ export default function AccountManagement() {
       </AlertDialogContent>
     </AlertDialog>
 
-    <Dialog open={passwordDialogOpen} onOpenChange={open => { setPasswordDialogOpen(open); if (!open) setTemporaryPassword(""); }}>
-      <DialogContent>
+    <Dialog open={Boolean(resetFeedback)} onOpenChange={open => { if (!open) setResetFeedback(null); }}>
+      <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle>Password sementara berhasil dibuat</DialogTitle>
-          <DialogDescription>Berikan password ini kepada pengguna melalui jalur komunikasi yang aman. Password hanya ditampilkan sekarang dan wajib diganti saat login.</DialogDescription>
+          <DialogTitle className={resetFeedback?.success ? "text-green-600" : "text-destructive"}>
+            {resetFeedback?.success ? "Password berhasil direset" : "Reset password gagal"}
+          </DialogTitle>
+          <DialogDescription>
+            {resetFeedback?.message}
+          </DialogDescription>
         </DialogHeader>
-        <div className="flex items-center gap-2 rounded-lg border bg-muted/40 p-3">
-          <code className="min-w-0 flex-1 break-all text-sm">{temporaryPassword}</code>
-          <Button type="button" variant="outline" size="icon" aria-label="Salin password sementara" onClick={() => void copyPassword()}><Copy className="h-4 w-4"/></Button>
-        </div>
-        <DialogFooter><Button onClick={() => { setPasswordDialogOpen(false); setTemporaryPassword(""); }}>Selesai</Button></DialogFooter>
+        {resetFeedback && (
+          <div className="space-y-2 rounded-lg border bg-muted/40 p-3 text-sm">
+            <div className="flex justify-between gap-4">
+              <span className="text-muted-foreground">Nama</span>
+              <span className="text-right font-medium">{resetFeedback.name}</span>
+            </div>
+            <div className="flex justify-between gap-4">
+              <span className="text-muted-foreground">NIK</span>
+              <span className="font-mono font-medium">{resetFeedback.nik}</span>
+            </div>
+          </div>
+        )}
+        <DialogFooter>
+          <Button onClick={() => setResetFeedback(null)}>Tutup</Button>
+        </DialogFooter>
       </DialogContent>
     </Dialog>
+
   </section>;
 }
