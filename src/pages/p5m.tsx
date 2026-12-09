@@ -2,8 +2,8 @@ import { useEffect, useState } from "react";
 import { customFetch } from "@/api-client/custom-fetch";
 import { useAuth } from "@/auth/auth-context";
 import { Button } from "@/components/ui/button";
+import { DataLoading } from "@/components/data-loading";
 import { Input } from "@/components/ui/input";
-import { useToast } from "@/hooks/use-toast";
 import { Eye, X } from "lucide-react";
 
 type ScheduleItem = { id: string; sequenceNo: number; activityTitle: string; activityDetail?: string | null; location?: string | null };
@@ -22,7 +22,6 @@ const localToday = () => { const d=new Date(); return [d.getFullYear(),String(d.
 
 export default function P5M() {
   const { role, isAuthenticated } = useAuth();
-  const { toast } = useToast();
   const canReport = ["admin", "pjo", "supervisor"].includes(role);
   const [date, setDate] = useState(localToday());
   const [detail, setDetail] = useState<ScheduleDetail | null>(null);
@@ -38,6 +37,8 @@ export default function P5M() {
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
+  const [feedback, setFeedback] = useState<{ title: string; description: string; variant: "success" | "error" | "warning" } | null>(null);
+  const [validationAttempted, setValidationAttempted] = useState(false);
   const [selectedHistory, setSelectedHistory] = useState<HistoryReport | null>(null);
   const [scheduleListOpen, setScheduleListOpen] = useState(false);
   const [scheduleList, setScheduleList] = useState<Schedule[]>([]);
@@ -93,9 +94,26 @@ export default function P5M() {
   const visibleScheduleList = filteredScheduleList.slice((scheduleListPage - 1) * scheduleListPageSize, scheduleListPage * scheduleListPageSize);
   const scheduleListYears = [...new Set(scheduleList.map(row => row.scheduleDate.slice(0, 4)))].sort();
 
+  const isPastEntry = date < localToday();
+
   async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!detail) return;
+    setValidationAttempted(true);
+
+    const missingLateReason = isPastEntry && !lateReason.trim();
+    const missingActualTitle = detail.items.some(item =>
+      items[item.id]?.isCompliant === false && !items[item.id]?.actualTitle?.trim()
+    );
+    if (missingLateReason || missingActualTitle) {
+      const message = missingLateReason
+        ? "Alasan keterlambatan wajib diisi untuk pelaporan tanggal sebelumnya."
+        : "Tema aktual wajib diisi untuk setiap tema yang dinyatakan tidak sesuai.";
+      setError(message);
+      setFeedback({ title: "Data wajib belum lengkap", description: message, variant: "warning" });
+      return;
+    }
+
     const existingLock = detail.shiftLocks?.find(lock => lock.shift === shift);
     if (existingLock) { setConflictLock(existingLock); return; }
     setSubmitting(true); setError("");
@@ -105,10 +123,15 @@ export default function P5M() {
         body: JSON.stringify({ scheduleId: detail.id, shift, lateReason, notes, items: detail.items.map(item => items[item.id]) }),
         responseType: "json", credentials: "include",
       });
-      toast({ title: "Laporan P5M berhasil dikirim" });
+      setFeedback({ title: "Laporan P5M berhasil dikirim", description: "Laporan sudah tersimpan dan tercatat pada riwayat.", variant: "success" });
+      setValidationAttempted(false);
       await loadForDate(date);
-    } catch (err) { setError(err instanceof Error ? err.message : "Gagal mengirim laporan P5M."); await loadForDate(date); }
-    finally { setSubmitting(false); }
+    } catch (err) {
+      const message = err instanceof Error ? err.message : "Gagal mengirim laporan P5M.";
+      setError(message);
+      setFeedback({ title: "Gagal mengirim laporan", description: message, variant: "error" });
+      await loadForDate(date);
+    } finally { setSubmitting(false); }
   }
 
   const selectedShiftLock = detail?.shiftLocks?.find(lock => lock.shift === shift) ?? null;
@@ -145,19 +168,19 @@ export default function P5M() {
       <div><label className="mb-1 block text-sm font-medium">Shift</label><select className="h-10 w-full rounded-md border bg-background px-3 text-sm" value={shift} onChange={e=>{const next=e.target.value as "DAY"|"NIGHT"|"MOBILE";setShift(next);setConflictLock(detail?.shiftLocks?.find(lock=>lock.shift===next)??null)}}><option value="DAY">Shift 1</option><option value="NIGHT">Shift 2</option><option value="MOBILE">Tim Mobile</option></select></div>
     </section>
     <div className="flex justify-end"><Button type="button" variant="outline" size="sm" className="w-full border-blue-200 text-blue-700 hover:bg-blue-50 sm:w-auto" onClick={() => void openScheduleList()}>Lihat Jadwal Tema P5M</Button></div>
-    {loading ? <p className="text-sm text-muted-foreground">Memuat jadwal dan riwayat...</p> : !detail ? <div className="rounded-lg border p-5 text-sm text-muted-foreground">Belum ada jadwal P5M yang dipublikasikan untuk tanggal {date}.</div> : <>
+    {loading ? <DataLoading variant="form" title="Memuat jadwal dan riwayat P5M" /> : !detail ? <div className="rounded-lg border p-5 text-sm text-muted-foreground">Belum ada jadwal P5M yang dipublikasikan untuk tanggal {date}.</div> : <>
       {detail.notes && <p className="text-sm text-muted-foreground">{detail.notes}</p>}
-      <form onSubmit={submit} className="space-y-4">
+      <form noValidate onSubmit={submit} className="space-y-4">
         {detail.items.map((item,index)=><section key={item.id} className={`space-y-3 rounded-xl border p-3 shadow-sm transition-colors sm:rounded-2xl sm:p-5 ${items[item.id]?.isCompliant === false ? "border-rose-200 bg-rose-50/60" : "border-emerald-200 bg-emerald-50/40"}`}>
           <div><p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Tema Plan</p><p className="font-medium">{index+1}. {item.activityTitle}</p>{item.activityDetail&&<p className="mt-1 text-sm text-muted-foreground">{item.activityDetail}</p>}</div>
           <div className="space-y-2"><p className="text-sm font-medium">Status pelaksanaan tema</p><div className="flex flex-wrap gap-4 text-sm">
             <label className="flex items-center gap-2"><input type="radio" name={item.id} checked={items[item.id]?.isCompliant===true} onChange={()=>setItems(old=>({...old,[item.id]:{...old[item.id],isCompliant:true,actualTitle:item.activityTitle}}))}/>Sesuai</label>
             <label className="flex items-center gap-2"><input type="radio" name={item.id} checked={items[item.id]?.isCompliant===false} onChange={()=>setItems(old=>({...old,[item.id]:{...old[item.id],isCompliant:false,actualTitle:""}}))}/>Tidak sesuai</label>
           </div></div>
-          <div className={`rounded-lg p-3 space-y-1 ${items[item.id]?.isCompliant === false ? "bg-rose-100/70" : "bg-emerald-100/60"}`}><p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Tema Aktual</p>{items[item.id]?.isCompliant===true?<p className="text-sm font-medium">{item.activityTitle}</p>:<Input placeholder="Ketik tema aktual yang disampaikan" value={items[item.id]?.actualTitle??""} onChange={e=>setItems(old=>({...old,[item.id]:{...old[item.id],actualTitle:e.target.value}}))} required/>}</div>
+          <div className={`rounded-lg p-3 space-y-1 ${items[item.id]?.isCompliant === false ? "bg-rose-100/70" : "bg-emerald-100/60"}`}><p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Tema Aktual {items[item.id]?.isCompliant === false && <span className="text-rose-700">· Wajib diisi</span>}</p>{items[item.id]?.isCompliant===true?<p className="text-sm font-medium">{item.activityTitle}</p>:<><Input placeholder="Ketik tema aktual yang disampaikan" value={items[item.id]?.actualTitle??""} onChange={e=>setItems(old=>({...old,[item.id]:{...old[item.id],actualTitle:e.target.value}}))} className={validationAttempted && !items[item.id]?.actualTitle?.trim() ? "border-rose-500 ring-1 ring-rose-500 focus-visible:ring-rose-500" : ""}/>{validationAttempted && !items[item.id]?.actualTitle?.trim() && <p className="text-xs font-medium text-rose-700">Tema aktual wajib diisi karena status Tidak sesuai.</p>}</>}</div>
           <Input placeholder="Keterangan (opsional)" value={items[item.id]?.notes??""} onChange={e=>setItems(old=>({...old,[item.id]:{...old[item.id],notes:e.target.value}}))}/>
         </section>)}
-        <section className="space-y-3 rounded-xl border border-slate-200 bg-slate-50/80 p-3 shadow-sm sm:rounded-2xl sm:p-5"><Input value={lateReason} onChange={e=>setLateReason(e.target.value)} placeholder="Alasan keterlambatan (wajib jika melaporkan tanggal sebelumnya)"/><Input value={notes} onChange={e=>setNotes(e.target.value)} placeholder="Catatan umum (opsional)"/></section>
+        <section className="space-y-3 rounded-xl border border-slate-200 bg-slate-50/80 p-3 shadow-sm sm:rounded-2xl sm:p-5"><div className="space-y-1"><label className="text-sm font-medium">Alasan Keterlambatan {isPastEntry && <span className="text-rose-700">· Wajib diisi</span>}</label><Input value={lateReason} onChange={e=>setLateReason(e.target.value)} placeholder={isPastEntry ? "Jelaskan alasan keterlambatan pengisian" : "Alasan keterlambatan (otomatis wajib untuk tanggal sebelumnya)"} className={validationAttempted && isPastEntry && !lateReason.trim() ? "border-rose-500 ring-1 ring-rose-500 focus-visible:ring-rose-500" : ""}/>{validationAttempted && isPastEntry && !lateReason.trim() && <p className="text-xs font-medium text-rose-700">Alasan keterlambatan wajib diisi untuk tanggal sebelumnya.</p>}</div><div className="space-y-1"><label className="text-sm font-medium">Catatan Umum <span className="text-muted-foreground">(Opsional)</span></label><Input value={notes} onChange={e=>setNotes(e.target.value)} placeholder="Catatan umum (opsional)"/></div></section>
         {error&&<p role="alert" className="text-sm text-destructive">{error}</p>}
         {selectedShiftLock && <div role="alert" className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950 dark:border-amber-900 dark:bg-amber-950/30 dark:text-amber-100"><b>Laporan untuk tanggal dan shift ini sudah dibuat.</b><p className="mt-1">{selectedShiftLock.supervisorName} · NIK {selectedShiftLock.nik ?? "-"} · {new Date(selectedShiftLock.submittedAt).toLocaleString("id-ID")}</p><p className="mt-1">Tema: {selectedShiftLock.actualTitle || "Tema aktual belum tersedia"}</p></div>}
         <Button type="submit" className="h-11 w-full bg-blue-600 hover:bg-blue-700" disabled={submitting || Boolean(selectedShiftLock)}>{submitting?"Mengirim...":"Kirim Laporan P5M"}</Button>
@@ -167,8 +190,18 @@ export default function P5M() {
       <div className="overflow-x-auto rounded-lg border"><table className="w-full min-w-[680px] text-sm"><thead className="bg-muted/50"><tr>{["Tanggal & Shift","NIK Pengawas","Nama Pengawas","Sesuai","Tidak sesuai","Detail"].map(x=><th key={x} className="px-3 py-3 text-left">{x}</th>)}</tr></thead><tbody>{history.map(r=><tr key={r.id} className="border-t"><td className="px-3 py-3">{r.scheduleDate} · {r.shift==="DAY"?"Shift 1":r.shift==="NIGHT"?"Shift 2":"Tim Mobile"}</td><td className="px-3 py-3">{r.nik??"-"}</td><td className="px-3 py-3">{r.supervisorName}</td><td className="px-3 py-3 text-emerald-700">{r.compliantCount}</td><td className="px-3 py-3 text-red-600">{r.nonCompliantCount}</td><td className="px-3 py-3"><Button size="icon" variant="outline" aria-label="Lihat detail" onClick={()=>setSelectedHistory(r)}><Eye className="h-4 w-4"/></Button></td></tr>)}{!history.length&&<tr><td colSpan={6} className="px-3 py-6 text-center text-muted-foreground">Belum ada riwayat laporan untuk tanggal ini.</td></tr>}</tbody></table></div>
       {historyTotal > historyPageSize && <div className="flex items-center justify-between gap-3 text-sm"><span className="text-muted-foreground">Halaman {historyPage} dari {Math.ceil(historyTotal/historyPageSize)}</span><div className="flex gap-2"><Button variant="outline" size="sm" disabled={historyPage<=1 || loading} onClick={()=>setHistoryPage(p=>Math.max(1,p-1))}>Sebelumnya</Button><Button variant="outline" size="sm" disabled={historyPage>=Math.ceil(historyTotal/historyPageSize) || loading} onClick={()=>setHistoryPage(p=>p+1)}>Berikutnya</Button></div></div>}
     </section>
-    {scheduleListOpen && <div className="fixed inset-0 z-[105] flex items-center justify-center bg-black/50 p-4" onMouseDown={e=>{if(e.target===e.currentTarget)setScheduleListOpen(false);}}><section role="dialog" aria-modal="true" aria-labelledby="p5m-schedule-list-title" className="flex max-h-[85vh] w-full max-w-2xl flex-col overflow-hidden rounded-xl border bg-background shadow-xl"><header className="flex items-center justify-between border-b p-4"><div><h2 id="p5m-schedule-list-title" className="text-lg font-semibold">Daftar Jadwal Tema P5M</h2><p className="text-sm text-muted-foreground">Tema Plan berdasarkan tanggal pelaksanaan</p></div><Button type="button" size="icon" variant="ghost" aria-label="Tutup" onClick={()=>setScheduleListOpen(false)}><X className="h-4 w-4"/></Button></header><div className="min-h-0 flex-1 overflow-y-auto p-4"><div className="mb-4 grid grid-cols-2 gap-3 rounded-lg bg-muted/40 p-3"><label className="space-y-1 text-xs font-medium text-muted-foreground">Bulan<select className="h-10 w-full rounded-md border bg-background px-3 text-sm text-foreground" value={scheduleListMonth} onChange={e=>{setScheduleListMonth(e.target.value);setScheduleListPage(1);}}>{Array.from({length:12},(_,i)=>String(i+1).padStart(2,"0")).map(month=><option key={month} value={month}>{new Date(2026,Number(month)-1,1).toLocaleDateString("id-ID",{month:"long"})}</option>)}</select></label><label className="space-y-1 text-xs font-medium text-muted-foreground">Tahun<select className="h-10 w-full rounded-md border bg-background px-3 text-sm text-foreground" value={scheduleListYear} onChange={e=>{setScheduleListYear(e.target.value);setScheduleListPage(1);}}>{scheduleListYears.map(year=><option key={year} value={year}>{year}</option>)}</select></label></div>{scheduleListLoading?<p className="py-8 text-center text-sm text-muted-foreground">Memuat daftar jadwal...</p>:filteredScheduleList.length===0?<p className="py-8 text-center text-sm text-muted-foreground">Tidak ada jadwal P5M pada periode ini.</p>:<div className="overflow-x-auto rounded-lg border"><table className="w-full min-w-[480px] text-sm"><thead className="bg-muted/50"><tr><th className="p-3 text-left">Tanggal</th><th className="p-3 text-left">Tema Plan</th></tr></thead><tbody>{visibleScheduleList.map(row=><tr key={row.id} className="border-t"><td className="whitespace-nowrap p-3">{new Date(row.scheduleDate+"T00:00:00").toLocaleDateString("id-ID",{day:"2-digit",month:"long",year:"numeric"})}</td><td className="p-3">{row.items?.map(item=>item.activityTitle).join(" · ")||"Tema belum diisi"}</td></tr>)}</tbody></table></div>}</div>{filteredScheduleList.length>scheduleListPageSize&&<footer className="flex items-center justify-between gap-3 border-t p-3 text-sm"><span className="text-muted-foreground">Halaman {scheduleListPage} dari {scheduleListTotalPages}</span><div className="flex gap-2"><Button size="sm" variant="outline" disabled={scheduleListPage<=1} onClick={()=>setScheduleListPage(page=>Math.max(1,page-1))}>Sebelumnya</Button><Button size="sm" variant="outline" disabled={scheduleListPage>=scheduleListTotalPages} onClick={()=>setScheduleListPage(page=>Math.min(scheduleListTotalPages,page+1))}>Berikutnya</Button></div></footer>}</section></div>}
+    {scheduleListOpen && <div className="fixed inset-0 z-[105] flex items-center justify-center bg-black/50 p-4" onMouseDown={e=>{if(e.target===e.currentTarget)setScheduleListOpen(false);}}><section role="dialog" aria-modal="true" aria-labelledby="p5m-schedule-list-title" className="flex max-h-[85vh] w-full max-w-2xl flex-col overflow-hidden rounded-xl border bg-background shadow-xl"><header className="flex items-center justify-between border-b p-4"><div><h2 id="p5m-schedule-list-title" className="text-lg font-semibold">Daftar Jadwal Tema P5M</h2><p className="text-sm text-muted-foreground">Tema Plan berdasarkan tanggal pelaksanaan</p></div><Button type="button" size="icon" variant="ghost" aria-label="Tutup" onClick={()=>setScheduleListOpen(false)}><X className="h-4 w-4"/></Button></header><div className="min-h-0 flex-1 overflow-y-auto p-4"><div className="mb-4 grid grid-cols-2 gap-3 rounded-lg bg-muted/40 p-3"><label className="space-y-1 text-xs font-medium text-muted-foreground">Bulan<select className="h-10 w-full rounded-md border bg-background px-3 text-sm text-foreground" value={scheduleListMonth} onChange={e=>{setScheduleListMonth(e.target.value);setScheduleListPage(1);}}>{Array.from({length:12},(_,i)=>String(i+1).padStart(2,"0")).map(month=><option key={month} value={month}>{new Date(2026,Number(month)-1,1).toLocaleDateString("id-ID",{month:"long"})}</option>)}</select></label><label className="space-y-1 text-xs font-medium text-muted-foreground">Tahun<select className="h-10 w-full rounded-md border bg-background px-3 text-sm text-foreground" value={scheduleListYear} onChange={e=>{setScheduleListYear(e.target.value);setScheduleListPage(1);}}>{scheduleListYears.map(year=><option key={year} value={year}>{year}</option>)}</select></label></div>{scheduleListLoading?<DataLoading variant="table" title="Memuat daftar jadwal P5M" rows={4}/>:filteredScheduleList.length===0?<p className="py-8 text-center text-sm text-muted-foreground">Tidak ada jadwal P5M pada periode ini.</p>:<div className="overflow-x-auto rounded-lg border"><table className="w-full min-w-[480px] text-sm"><thead className="bg-muted/50"><tr><th className="p-3 text-left">Tanggal</th><th className="p-3 text-left">Tema Plan</th></tr></thead><tbody>{visibleScheduleList.map(row=><tr key={row.id} className="border-t"><td className="whitespace-nowrap p-3">{new Date(row.scheduleDate+"T00:00:00").toLocaleDateString("id-ID",{day:"2-digit",month:"long",year:"numeric"})}</td><td className="p-3">{row.items?.map(item=>item.activityTitle).join(" · ")||"Tema belum diisi"}</td></tr>)}</tbody></table></div>}</div>{filteredScheduleList.length>scheduleListPageSize&&<footer className="flex items-center justify-between gap-3 border-t p-3 text-sm"><span className="text-muted-foreground">Halaman {scheduleListPage} dari {scheduleListTotalPages}</span><div className="flex gap-2"><Button size="sm" variant="outline" disabled={scheduleListPage<=1} onClick={()=>setScheduleListPage(page=>Math.max(1,page-1))}>Sebelumnya</Button><Button size="sm" variant="outline" disabled={scheduleListPage>=scheduleListTotalPages} onClick={()=>setScheduleListPage(page=>Math.min(scheduleListTotalPages,page+1))}>Berikutnya</Button></div></footer>}</section></div>}
     {conflictLock && <div className="fixed inset-0 z-[110] flex items-center justify-center bg-black/55 p-4"><section role="alertdialog" aria-modal="true" className="w-full max-w-md rounded-xl border bg-background p-5 shadow-2xl"><div className="mb-3 flex h-11 w-11 items-center justify-center rounded-full bg-amber-100 text-amber-800 dark:bg-amber-950/50 dark:text-amber-300"><X className="h-5 w-5"/></div><h2 className="text-lg font-semibold">Laporan P5M sudah dibuat</h2><p className="mt-2 text-sm text-muted-foreground">Tanggal {date} untuk {conflictLock.shift==="DAY"?"Shift 1":conflictLock.shift==="NIGHT"?"Shift 2":"Tim Mobile"} sudah dilaporkan oleh:</p><div className="mt-3 rounded-lg bg-muted/50 p-3"><p className="font-semibold">{conflictLock.supervisorName}</p><p className="text-sm text-muted-foreground">NIK: {conflictLock.nik ?? "—"}</p><p className="mt-1 text-sm">Waktu: {new Date(conflictLock.submittedAt).toLocaleString("id-ID")}</p><p className="text-sm">Tema: {conflictLock.actualTitle || "Tema aktual belum tersedia"}</p></div><p className="mt-3 text-sm text-muted-foreground">Untuk mencegah data ganda, laporan kedua pada tanggal dan shift yang sama tidak dapat dikirim.</p><div className="mt-5 flex justify-end"><Button onClick={()=>setConflictLock(null)}>Mengerti</Button></div></section></div>}
     {selectedHistory&&<div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/50 p-4" onMouseDown={e=>{if(e.target===e.currentTarget)setSelectedHistory(null);}}><section role="dialog" aria-modal="true" className="max-h-[90vh] w-full max-w-xl overflow-y-auto rounded-xl bg-background shadow-xl"><div className="flex items-center justify-between border-b p-4"><div><h2 className="font-semibold">Detail Riwayat P5M</h2><p className="text-xs text-muted-foreground">{selectedHistory.scheduleDate} · {selectedHistory.shift==="DAY"?"Shift 1":selectedHistory.shift==="NIGHT"?"Shift 2":"Tim Mobile"}</p></div><Button variant="ghost" size="icon" onClick={()=>setSelectedHistory(null)}><X className="h-4 w-4"/></Button></div><div className="space-y-4 p-4"><div className="grid gap-2 sm:grid-cols-2"><p className="text-sm">NIK: <b>{selectedHistory.nik??"-"}</b></p><p className="text-sm">Nama: <b>{selectedHistory.supervisorName}</b></p><p className="text-sm">Waktu: <b>{new Date(selectedHistory.submittedAt).toLocaleString("id-ID")}</b></p></div>{selectedHistory.items.map((it,i)=><div key={it.id} className="rounded-lg border p-3 text-sm space-y-1"><b>{i+1}. {it.planTitle}</b><p>Status: {it.isCompliant?"Sesuai":"Tidak sesuai"}</p><p>Tema aktual: {it.actualTitle||it.planTitle||"-"}</p><p>Keterangan: {it.notes||"-"}</p></div>)}<p className="text-sm">Alasan keterlambatan: {selectedHistory.lateReason||"-"}</p><p className="text-sm">Catatan umum: {selectedHistory.generalNotes||"-"}</p></div><div className="border-t p-4 text-right"><Button onClick={()=>setSelectedHistory(null)}>Tutup</Button></div></section></div>}
+    {feedback && <div className="fixed inset-0 z-[130] flex items-center justify-center bg-slate-950/55 p-4 backdrop-blur-[3px]" onMouseDown={e=>{if(e.target===e.currentTarget)setFeedback(null);}}>
+      <section role="alertdialog" aria-modal="true" aria-labelledby="p5m-feedback-title" className="w-full max-w-md animate-in fade-in zoom-in-95 rounded-2xl border bg-background p-6 text-center shadow-2xl">
+        <div className={`mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full ${feedback.variant==="success"?"bg-emerald-100 text-emerald-700":feedback.variant==="warning"?"bg-amber-100 text-amber-700":"bg-rose-100 text-rose-700"}`}>
+          <span className="text-3xl font-bold">{feedback.variant==="success"?"✓":feedback.variant==="warning"?"!":"×"}</span>
+        </div>
+        <h2 id="p5m-feedback-title" className="text-xl font-bold tracking-tight">{feedback.title}</h2>
+        <p className="mt-2 text-sm leading-relaxed text-muted-foreground">{feedback.description}</p>
+        <Button className="mt-6 w-full sm:w-auto sm:min-w-28" onClick={()=>setFeedback(null)}>Mengerti</Button>
+      </section>
+    </div>}
   </main>;
 }
