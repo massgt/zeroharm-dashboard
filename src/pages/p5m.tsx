@@ -18,22 +18,7 @@ type HistoryReport = {
     id: string; planTitle: string; isCompliant: boolean; actualTitle?: string | null; notes?: string | null;
   }>; compliantCount: number; nonCompliantCount: number;
 };
-const getWitaDateTime = () => {
-  const parts = new Intl.DateTimeFormat("en-GB", {
-    timeZone: "Asia/Makassar", year: "numeric", month: "2-digit", day: "2-digit",
-    hour: "2-digit", minute: "2-digit", hourCycle: "h23",
-  }).formatToParts(new Date());
-  const value = (type: string) => parts.find(part => part.type === type)?.value ?? "00";
-  return {
-    date: `${value("year")}-${value("month")}-${value("day")}`,
-    minutes: Number(value("hour")) * 60 + Number(value("minute")),
-  };
-};
-const localToday = () => getWitaDateTime().date;
-const getCurrentWitaShift = (): "DAY" | "NIGHT" => {
-  const { minutes } = getWitaDateTime();
-  return minutes >= 7 * 60 && minutes < 19 * 60 ? "DAY" : "NIGHT";
-};
+const localToday = () => { const d=new Date(); return [d.getFullYear(),String(d.getMonth()+1).padStart(2,"0"),String(d.getDate()).padStart(2,"0")].join("-"); };
 
 export default function P5M() {
   const { role, isAuthenticated } = useAuth();
@@ -41,7 +26,7 @@ export default function P5M() {
   const canReport = ["admin", "pjo", "supervisor"].includes(role);
   const [date, setDate] = useState(localToday());
   const [detail, setDetail] = useState<ScheduleDetail | null>(null);
-  const [shift, setShift] = useState<"DAY" | "NIGHT" | "MOBILE">(getCurrentWitaShift);
+  const [shift, setShift] = useState<"DAY" | "NIGHT" | "MOBILE">("DAY");
   const [conflictLock, setConflictLock] = useState<ShiftLock | null>(null);
   const [lateReason, setLateReason] = useState("");
   const [notes, setNotes] = useState("");
@@ -109,22 +94,7 @@ export default function P5M() {
   const visibleScheduleList = filteredScheduleList.slice((scheduleListPage - 1) * scheduleListPageSize, scheduleListPage * scheduleListPageSize);
   const scheduleListYears = [...new Set(scheduleList.map(row => row.scheduleDate.slice(0, 4)))].sort();
 
-  const todayWita = localToday();
-  const isPastEntry = date < todayWita;
-  const isFutureEntry = date > todayWita;
-  const currentWitaShift = getCurrentWitaShift();
-  const isShiftAvailable = (value: "DAY" | "NIGHT" | "MOBILE") => {
-    if (value === "MOBILE" || isPastEntry) return true;
-    if (isFutureEntry) return false;
-    return value === currentWitaShift;
-  };
-
-  useEffect(() => {
-    if (date === todayWita && (shift === "DAY" || shift === "NIGHT") && !isShiftAvailable(shift)) {
-      setShift(currentWitaShift);
-      setConflictLock(detail?.shiftLocks?.find(lock => lock.shift === currentWitaShift) ?? null);
-    }
-  }, [date, currentWitaShift]);
+  const isPastEntry = date < localToday();
 
   async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -135,12 +105,6 @@ export default function P5M() {
     const missingActualTitle = detail.items.some(item =>
       items[item.id]?.isCompliant === false && !items[item.id]?.actualTitle?.trim()
     );
-    if (isFutureEntry || !isShiftAvailable(shift)) {
-      const message = "Pelaporan hanya dapat dilakukan pada shift yang sedang berjalan sesuai waktu WITA.";
-      setError(message);
-      toast({ title: "Shift belum dimulai", description: message, variant: "destructive" });
-      return;
-    }
     if (missingLateReason || missingActualTitle) {
       const message = missingLateReason
         ? "Alasan keterlambatan wajib diisi untuk pelaporan tanggal sebelumnya."
@@ -201,7 +165,7 @@ export default function P5M() {
     </header>
     <section className="grid gap-3 rounded-xl border border-sky-100 bg-gradient-to-br from-white to-sky-50/80 p-3 shadow-sm sm:grid-cols-2 sm:rounded-2xl sm:p-5">
       <div><label className="mb-1 block text-sm font-medium">Tanggal P5M</label><Input type="date" value={date} onChange={e=>setDate(e.target.value)}/><p className="mt-1 text-xs text-muted-foreground">Default mengikuti tanggal hari ini.</p></div>
-      <div><label className="mb-1 block text-sm font-medium">Shift</label><select className="h-10 w-full rounded-md border bg-background px-3 text-sm" value={shift} onChange={e=>{const next=e.target.value as "DAY"|"NIGHT"|"MOBILE";if(!isShiftAvailable(next))return;setShift(next);setConflictLock(detail?.shiftLocks?.find(lock=>lock.shift===next)??null)}}><option value="DAY" disabled={!isShiftAvailable("DAY")}>Shift 1 · 07:00–18:59 WITA</option><option value="NIGHT" disabled={!isShiftAvailable("NIGHT")}>Shift 2 · 19:00–06:59 WITA</option><option value="MOBILE">Tim Mobile</option></select><p className="mt-1 text-xs text-muted-foreground">{isPastEntry ? "Pengisian tanggal sebelumnya diperbolehkan dengan alasan keterlambatan." : isFutureEntry ? "Tanggal mendatang belum dapat diisi." : `Shift aktif saat ini: ${currentWitaShift === "DAY" ? "Shift 1 (07:00–18:59)" : "Shift 2 (19:00–06:59)"} WITA.`}</p></div>
+      <div><label className="mb-1 block text-sm font-medium">Shift</label><select className="h-10 w-full rounded-md border bg-background px-3 text-sm" value={shift} onChange={e=>{const next=e.target.value as "DAY"|"NIGHT"|"MOBILE";setShift(next);setConflictLock(detail?.shiftLocks?.find(lock=>lock.shift===next)??null)}}><option value="DAY">Shift 1</option><option value="NIGHT">Shift 2</option><option value="MOBILE">Tim Mobile</option></select></div>
     </section>
     <div className="flex justify-end"><Button type="button" variant="outline" size="sm" className="w-full border-blue-200 text-blue-700 hover:bg-blue-50 sm:w-auto" onClick={() => void openScheduleList()}>Lihat Jadwal Tema P5M</Button></div>
     {loading ? <p className="text-sm text-muted-foreground">Memuat jadwal dan riwayat...</p> : !detail ? <div className="rounded-lg border p-5 text-sm text-muted-foreground">Belum ada jadwal P5M yang dipublikasikan untuk tanggal {date}.</div> : <>
