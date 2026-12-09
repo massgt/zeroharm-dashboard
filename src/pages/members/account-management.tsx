@@ -7,7 +7,7 @@ import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, 
 import { Input } from "@/components/ui/input";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/auth/auth-context";
-import { Copy, KeyRound, RefreshCw, Search } from "lucide-react";
+import { KeyRound, RefreshCw, Search } from "lucide-react";
 
 type Account = {
   id: string;
@@ -20,7 +20,7 @@ type Account = {
   lastLoginAt: string | null;
 };
 
-type ResetResult = { reset: boolean; temporaryPassword: string; mustChangePassword: boolean };
+type ResetResult = { reset: boolean; mustChangePassword: boolean };
 
 const roleLabel = (role: string) => role === "admin" ? "HSE / Admin" : role === "pjo" ? "PJO" : role === "supervisor" ? "Pengawas" : role.toUpperCase();
 
@@ -32,8 +32,6 @@ export default function AccountManagement() {
   const [search, setSearch] = useState("");
   const [selected, setSelected] = useState<Account | null>(null);
   const [resetting, setResetting] = useState(false);
-  const [temporaryPassword, setTemporaryPassword] = useState("");
-  const [passwordDialogOpen, setPasswordDialogOpen] = useState(false);
 
   const loadAccounts = useCallback(async () => {
     setLoading(true);
@@ -59,23 +57,12 @@ export default function AccountManagement() {
       const result = await customFetch<ResetResult>(`/api/accounts/${selected.id}/reset-password`, {
         method: "POST", responseType: "json", credentials: "include",
       });
-      setTemporaryPassword(result.temporaryPassword);
       setSelected(null);
-      setPasswordDialogOpen(true);
-      toast({ title: "Password berhasil direset", description: "Password sementara hanya ditampilkan satu kali." });
+      toast({ title: "Password berhasil direset", description: "Pengguna dapat login menggunakan NIK sebagai password, lalu wajib menggantinya." });
       await loadAccounts();
     } catch (error) {
       toast({ title: "Reset password gagal", description: error instanceof Error ? error.message : "Terjadi kesalahan.", variant: "destructive" });
     } finally { setResetting(false); }
-  }
-
-  async function copyPassword() {
-    try {
-      await navigator.clipboard.writeText(temporaryPassword);
-      toast({ title: "Password disalin", description: "Berikan password sementara kepada pengguna melalui jalur komunikasi yang aman." });
-    } catch {
-      toast({ title: "Tidak dapat menyalin", description: "Silakan salin password sementara secara manual.", variant: "destructive" });
-    }
   }
 
   return <section className="space-y-4">
@@ -120,7 +107,7 @@ export default function AccountManagement() {
         <AlertDialogHeader>
           <AlertDialogTitle>Reset password pengguna?</AlertDialogTitle>
           <AlertDialogDescription>
-            Password akun {selected?.username} (NIK {selected?.nik ?? "—"}) akan diganti dengan password sementara. Admin dapat mereset akun admin lain, tetapi tidak dapat mereset akunnya sendiri. Pengguna wajib membuat password baru saat login berikutnya dan sesi aktif sebelumnya akan dicabut.
+            Password akun {selected?.username} akan direset menggunakan NIK karyawan sebagai password sementara. Pengguna wajib mengganti password setelah login berikutnya. Sesi aktif sebelumnya akan dicabut.
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
@@ -130,18 +117,6 @@ export default function AccountManagement() {
       </AlertDialogContent>
     </AlertDialog>
 
-    <Dialog open={passwordDialogOpen} onOpenChange={open => { setPasswordDialogOpen(open); if (!open) setTemporaryPassword(""); }}>
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>Password sementara berhasil dibuat</DialogTitle>
-          <DialogDescription>Berikan password ini kepada pengguna melalui jalur komunikasi yang aman. Password hanya ditampilkan sekarang dan wajib diganti saat login.</DialogDescription>
-        </DialogHeader>
-        <div className="flex items-center gap-2 rounded-lg border bg-muted/40 p-3">
-          <code className="min-w-0 flex-1 break-all text-sm">{temporaryPassword}</code>
-          <Button type="button" variant="outline" size="icon" aria-label="Salin password sementara" onClick={() => void copyPassword()}><Copy className="h-4 w-4"/></Button>
-        </div>
-        <DialogFooter><Button onClick={() => { setPasswordDialogOpen(false); setTemporaryPassword(""); }}>Selesai</Button></DialogFooter>
-      </DialogContent>
-    </Dialog>
+
   </section>;
 }
