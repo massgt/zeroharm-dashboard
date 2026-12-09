@@ -1241,6 +1241,7 @@ function EditCampaignDialog({
 	}
 
 	return (
+		<>
 		<Dialog open={open} onOpenChange={onOpenChange}>
 			<DialogContent className="w-[calc(100%-1.5rem)] max-h-[90vh] overflow-y-auto p-4 sm:max-w-3xl sm:p-6">
 				<DialogHeader>
@@ -1481,6 +1482,7 @@ function EditCampaignDialog({
 				</DialogFooter>
 			</DialogContent>
 		</Dialog>
+		</>
 	);
 }
 
