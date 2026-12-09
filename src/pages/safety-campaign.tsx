@@ -1129,6 +1129,7 @@ function EditCampaignDialog({
 	const [endDate, setEndDate] = useState("");
 	const [isActive, setIsActive] = useState(true);
 	const [files, setFiles] = useState<File[]>([]);
+	const [deleteImageTarget, setDeleteImageTarget] = useState<number | null>(null);
 
 	useEffect(() => {
 		if (!campaign) return;
@@ -1219,37 +1220,19 @@ function EditCampaignDialog({
 		}
 	};
 
-	const handleDeleteImage = async (imageId: number) => {
-		if (!campaign) {
-			return;
-		}
-		const confirmed = window.confirm(
-			"Apakah kamu yakin ingin menghapus poster ini?",
-		);
+	const handleDeleteImage = (imageId: number) => {
+		setDeleteImageTarget(imageId);
+	};
 
-		if (!confirmed) {
-			return;
-		}
-
+	const confirmDeleteImage = async () => {
+		if (!campaign || deleteImageTarget === null) return;
 		try {
-			await deleteImage.mutateAsync({
-				campaignId: campaign.id,
-				imageId,
-			});
-
-			toast({
-				title: "Poster dihapus",
-				description: "Poster berhasil dihapus dari campaign.",
-			});
+			await deleteImage.mutateAsync({ campaignId: campaign.id, imageId: deleteImageTarget });
+			setDeleteImageTarget(null);
+			toast({ title: "Poster dihapus", description: "Poster berhasil dihapus dari campaign." });
 		} catch (error) {
 			console.error(error);
-
-			toast({
-				title: "Gagal",
-				description:
-					error instanceof Error ? error.message : "Gagal menghapus poster.",
-				variant: "destructive",
-			});
+			toast({ title: "Gagal menghapus poster", description: error instanceof Error ? error.message : "Gagal menghapus poster.", variant: "destructive" });
 		}
 	};
 
@@ -1480,6 +1463,21 @@ function EditCampaignDialog({
 							? "Menyimpan..."
 							: "Simpan Perubahan"}
 					</Button>
+				</DialogFooter>
+			</DialogContent>
+		</Dialog>
+		<Dialog open={deleteImageTarget !== null} onOpenChange={(value) => { if (!value && !deleteImage.isPending) setDeleteImageTarget(null); }}>
+			<DialogContent className="w-[calc(100%-1.5rem)] max-w-md">
+				<div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-rose-100 text-rose-600 dark:bg-rose-950/40 dark:text-rose-300">
+					<Trash2 className="h-6 w-6" />
+				</div>
+				<DialogHeader className="text-center sm:text-center">
+					<DialogTitle>Hapus poster?</DialogTitle>
+					<DialogDescription>Poster ini akan dihapus permanen dari campaign <span className="font-semibold text-foreground">{campaign?.title}</span>. Tindakan ini tidak dapat dibatalkan.</DialogDescription>
+				</DialogHeader>
+				<DialogFooter className="flex-col-reverse gap-2 sm:flex-row">
+					<Button type="button" variant="outline" onClick={() => setDeleteImageTarget(null)} disabled={deleteImage.isPending}>Batal</Button>
+					<Button type="button" variant="destructive" onClick={() => void confirmDeleteImage()} disabled={deleteImage.isPending}>{deleteImage.isPending ? "Menghapus..." : "Ya, Hapus Poster"}</Button>
 				</DialogFooter>
 			</DialogContent>
 		</Dialog>
