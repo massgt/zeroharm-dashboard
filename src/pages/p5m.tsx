@@ -3,7 +3,6 @@ import { customFetch } from "@/api-client/custom-fetch";
 import { useAuth } from "@/auth/auth-context";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { useToast } from "@/hooks/use-toast";
 import { Eye, X } from "lucide-react";
 
 type ScheduleItem = { id: string; sequenceNo: number; activityTitle: string; activityDetail?: string | null; location?: string | null };
@@ -22,7 +21,6 @@ const localToday = () => { const d=new Date(); return [d.getFullYear(),String(d.
 
 export default function P5M() {
   const { role, isAuthenticated } = useAuth();
-  const { toast } = useToast();
   const canReport = ["admin", "pjo", "supervisor"].includes(role);
   const [date, setDate] = useState(localToday());
   const [detail, setDetail] = useState<ScheduleDetail | null>(null);
@@ -38,6 +36,7 @@ export default function P5M() {
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
+  const [feedback, setFeedback] = useState<{ title: string; description: string; variant: "success" | "error" | "warning" } | null>(null);
   const [validationAttempted, setValidationAttempted] = useState(false);
   const [selectedHistory, setSelectedHistory] = useState<HistoryReport | null>(null);
   const [scheduleListOpen, setScheduleListOpen] = useState(false);
@@ -110,7 +109,7 @@ export default function P5M() {
         ? "Alasan keterlambatan wajib diisi untuk pelaporan tanggal sebelumnya."
         : "Tema aktual wajib diisi untuk setiap tema yang dinyatakan tidak sesuai.";
       setError(message);
-      toast({ title: "Data wajib belum lengkap", description: message, variant: "destructive" });
+      setFeedback({ title: "Data wajib belum lengkap", description: message, variant: "warning" });
       return;
     }
 
@@ -123,13 +122,13 @@ export default function P5M() {
         body: JSON.stringify({ scheduleId: detail.id, shift, lateReason, notes, items: detail.items.map(item => items[item.id]) }),
         responseType: "json", credentials: "include",
       });
-      toast({ title: "Laporan P5M berhasil dikirim", description: "Laporan sudah tersimpan dan tercatat pada riwayat." });
+      setFeedback({ title: "Laporan P5M berhasil dikirim", description: "Laporan sudah tersimpan dan tercatat pada riwayat.", variant: "success" });
       setValidationAttempted(false);
       await loadForDate(date);
     } catch (err) {
       const message = err instanceof Error ? err.message : "Gagal mengirim laporan P5M.";
       setError(message);
-      toast({ title: "Gagal mengirim laporan", description: message, variant: "destructive" });
+      setFeedback({ title: "Gagal mengirim laporan", description: message, variant: "error" });
       await loadForDate(date);
     } finally { setSubmitting(false); }
   }
@@ -193,5 +192,15 @@ export default function P5M() {
     {scheduleListOpen && <div className="fixed inset-0 z-[105] flex items-center justify-center bg-black/50 p-4" onMouseDown={e=>{if(e.target===e.currentTarget)setScheduleListOpen(false);}}><section role="dialog" aria-modal="true" aria-labelledby="p5m-schedule-list-title" className="flex max-h-[85vh] w-full max-w-2xl flex-col overflow-hidden rounded-xl border bg-background shadow-xl"><header className="flex items-center justify-between border-b p-4"><div><h2 id="p5m-schedule-list-title" className="text-lg font-semibold">Daftar Jadwal Tema P5M</h2><p className="text-sm text-muted-foreground">Tema Plan berdasarkan tanggal pelaksanaan</p></div><Button type="button" size="icon" variant="ghost" aria-label="Tutup" onClick={()=>setScheduleListOpen(false)}><X className="h-4 w-4"/></Button></header><div className="min-h-0 flex-1 overflow-y-auto p-4"><div className="mb-4 grid grid-cols-2 gap-3 rounded-lg bg-muted/40 p-3"><label className="space-y-1 text-xs font-medium text-muted-foreground">Bulan<select className="h-10 w-full rounded-md border bg-background px-3 text-sm text-foreground" value={scheduleListMonth} onChange={e=>{setScheduleListMonth(e.target.value);setScheduleListPage(1);}}>{Array.from({length:12},(_,i)=>String(i+1).padStart(2,"0")).map(month=><option key={month} value={month}>{new Date(2026,Number(month)-1,1).toLocaleDateString("id-ID",{month:"long"})}</option>)}</select></label><label className="space-y-1 text-xs font-medium text-muted-foreground">Tahun<select className="h-10 w-full rounded-md border bg-background px-3 text-sm text-foreground" value={scheduleListYear} onChange={e=>{setScheduleListYear(e.target.value);setScheduleListPage(1);}}>{scheduleListYears.map(year=><option key={year} value={year}>{year}</option>)}</select></label></div>{scheduleListLoading?<p className="py-8 text-center text-sm text-muted-foreground">Memuat daftar jadwal...</p>:filteredScheduleList.length===0?<p className="py-8 text-center text-sm text-muted-foreground">Tidak ada jadwal P5M pada periode ini.</p>:<div className="overflow-x-auto rounded-lg border"><table className="w-full min-w-[480px] text-sm"><thead className="bg-muted/50"><tr><th className="p-3 text-left">Tanggal</th><th className="p-3 text-left">Tema Plan</th></tr></thead><tbody>{visibleScheduleList.map(row=><tr key={row.id} className="border-t"><td className="whitespace-nowrap p-3">{new Date(row.scheduleDate+"T00:00:00").toLocaleDateString("id-ID",{day:"2-digit",month:"long",year:"numeric"})}</td><td className="p-3">{row.items?.map(item=>item.activityTitle).join(" · ")||"Tema belum diisi"}</td></tr>)}</tbody></table></div>}</div>{filteredScheduleList.length>scheduleListPageSize&&<footer className="flex items-center justify-between gap-3 border-t p-3 text-sm"><span className="text-muted-foreground">Halaman {scheduleListPage} dari {scheduleListTotalPages}</span><div className="flex gap-2"><Button size="sm" variant="outline" disabled={scheduleListPage<=1} onClick={()=>setScheduleListPage(page=>Math.max(1,page-1))}>Sebelumnya</Button><Button size="sm" variant="outline" disabled={scheduleListPage>=scheduleListTotalPages} onClick={()=>setScheduleListPage(page=>Math.min(scheduleListTotalPages,page+1))}>Berikutnya</Button></div></footer>}</section></div>}
     {conflictLock && <div className="fixed inset-0 z-[110] flex items-center justify-center bg-black/55 p-4"><section role="alertdialog" aria-modal="true" className="w-full max-w-md rounded-xl border bg-background p-5 shadow-2xl"><div className="mb-3 flex h-11 w-11 items-center justify-center rounded-full bg-amber-100 text-amber-800 dark:bg-amber-950/50 dark:text-amber-300"><X className="h-5 w-5"/></div><h2 className="text-lg font-semibold">Laporan P5M sudah dibuat</h2><p className="mt-2 text-sm text-muted-foreground">Tanggal {date} untuk {conflictLock.shift==="DAY"?"Shift 1":conflictLock.shift==="NIGHT"?"Shift 2":"Tim Mobile"} sudah dilaporkan oleh:</p><div className="mt-3 rounded-lg bg-muted/50 p-3"><p className="font-semibold">{conflictLock.supervisorName}</p><p className="text-sm text-muted-foreground">NIK: {conflictLock.nik ?? "—"}</p><p className="mt-1 text-sm">Waktu: {new Date(conflictLock.submittedAt).toLocaleString("id-ID")}</p><p className="text-sm">Tema: {conflictLock.actualTitle || "Tema aktual belum tersedia"}</p></div><p className="mt-3 text-sm text-muted-foreground">Untuk mencegah data ganda, laporan kedua pada tanggal dan shift yang sama tidak dapat dikirim.</p><div className="mt-5 flex justify-end"><Button onClick={()=>setConflictLock(null)}>Mengerti</Button></div></section></div>}
     {selectedHistory&&<div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/50 p-4" onMouseDown={e=>{if(e.target===e.currentTarget)setSelectedHistory(null);}}><section role="dialog" aria-modal="true" className="max-h-[90vh] w-full max-w-xl overflow-y-auto rounded-xl bg-background shadow-xl"><div className="flex items-center justify-between border-b p-4"><div><h2 className="font-semibold">Detail Riwayat P5M</h2><p className="text-xs text-muted-foreground">{selectedHistory.scheduleDate} · {selectedHistory.shift==="DAY"?"Shift 1":selectedHistory.shift==="NIGHT"?"Shift 2":"Tim Mobile"}</p></div><Button variant="ghost" size="icon" onClick={()=>setSelectedHistory(null)}><X className="h-4 w-4"/></Button></div><div className="space-y-4 p-4"><div className="grid gap-2 sm:grid-cols-2"><p className="text-sm">NIK: <b>{selectedHistory.nik??"-"}</b></p><p className="text-sm">Nama: <b>{selectedHistory.supervisorName}</b></p><p className="text-sm">Waktu: <b>{new Date(selectedHistory.submittedAt).toLocaleString("id-ID")}</b></p></div>{selectedHistory.items.map((it,i)=><div key={it.id} className="rounded-lg border p-3 text-sm space-y-1"><b>{i+1}. {it.planTitle}</b><p>Status: {it.isCompliant?"Sesuai":"Tidak sesuai"}</p><p>Tema aktual: {it.actualTitle||it.planTitle||"-"}</p><p>Keterangan: {it.notes||"-"}</p></div>)}<p className="text-sm">Alasan keterlambatan: {selectedHistory.lateReason||"-"}</p><p className="text-sm">Catatan umum: {selectedHistory.generalNotes||"-"}</p></div><div className="border-t p-4 text-right"><Button onClick={()=>setSelectedHistory(null)}>Tutup</Button></div></section></div>}
+    {feedback && <div className="fixed inset-0 z-[130] flex items-center justify-center bg-slate-950/55 p-4 backdrop-blur-[3px]" onMouseDown={e=>{if(e.target===e.currentTarget)setFeedback(null);}}>
+      <section role="alertdialog" aria-modal="true" aria-labelledby="p5m-feedback-title" className="w-full max-w-md animate-in fade-in zoom-in-95 rounded-2xl border bg-background p-6 text-center shadow-2xl">
+        <div className={`mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full ${feedback.variant==="success"?"bg-emerald-100 text-emerald-700":feedback.variant==="warning"?"bg-amber-100 text-amber-700":"bg-rose-100 text-rose-700"}`}>
+          <span className="text-3xl font-bold">{feedback.variant==="success"?"✓":feedback.variant==="warning"?"!":"×"}</span>
+        </div>
+        <h2 id="p5m-feedback-title" className="text-xl font-bold tracking-tight">{feedback.title}</h2>
+        <p className="mt-2 text-sm leading-relaxed text-muted-foreground">{feedback.description}</p>
+        <Button className="mt-6 w-full sm:w-auto sm:min-w-28" onClick={()=>setFeedback(null)}>Mengerti</Button>
+      </section>
+    </div>}
   </main>;
 }
