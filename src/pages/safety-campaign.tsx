@@ -444,6 +444,7 @@ function ManageCampaignImagesDialog({
 	const [files, setFiles] = useState<File[]>([]);
 	const [posterImages, setPosterImages] = useState<SafetyCampaignImage[]>(campaign?.images ?? []);
 	const [deleteTarget, setDeleteTarget] = useState<SafetyCampaignImage | null>(null);
+	const [actionFeedback, setActionFeedback] = useState<{ title: string; description: string; success: boolean } | null>(null);
 
 	useEffect(() => {
 		setPosterImages(campaign?.images ?? []);
@@ -490,17 +491,18 @@ function ManageCampaignImagesDialog({
 				files,
 			});
 			setPosterImages((current) => [...current, ...uploadedImages]);
-			toast({
+			setActionFeedback({
 				title: "Poster berhasil ditambahkan",
 				description: `${uploadedImages.length} poster berhasil diupload.`,
+				success: true,
 			});
 			setFiles([]);
 		} catch (error) {
 			console.error(error);
-			toast({
+			setActionFeedback({
 				title: "Gagal upload poster",
 				description: error instanceof Error ? error.message : "Poster tidak berhasil ditambahkan.",
-				variant: "destructive",
+				success: false,
 			});
 		}
 	};
@@ -513,17 +515,18 @@ function ManageCampaignImagesDialog({
 				imageId: deleteTarget.id,
 			});
 			setPosterImages((current) => current.filter((image) => image.id !== deleteTarget.id));
-			toast({
-				title: "Poster dihapus",
-				description: "Poster berhasil dihapus.",
+			setActionFeedback({
+				title: "Poster berhasil dihapus",
+				description: "Poster sudah dihapus dari Safety Campaign.",
+				success: true,
 			});
 			setDeleteTarget(null);
 		} catch (error) {
 			console.error(error);
-			toast({
+			setActionFeedback({
 				title: "Gagal menghapus poster",
 				description: error instanceof Error ? error.message : "Poster tidak berhasil dihapus.",
-				variant: "destructive",
+				success: false,
 			});
 		}
 	};
@@ -647,6 +650,20 @@ function ManageCampaignImagesDialog({
 						<Button type="button" variant="destructive" onClick={() => void handleDelete()} disabled={deleteImage.isPending}>
 							{deleteImage.isPending ? "Menghapus..." : "Ya, Hapus Poster"}
 						</Button>
+					</DialogFooter>
+				</DialogContent>
+			</Dialog>
+			<Dialog open={actionFeedback !== null} onOpenChange={(value) => { if (!value) setActionFeedback(null); }}>
+				<DialogContent className="w-[calc(100%-1.5rem)] max-w-md">
+					<div className={"mx-auto flex h-16 w-16 items-center justify-center rounded-full " + (actionFeedback?.success ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300" : "bg-rose-100 text-rose-700 dark:bg-rose-950/40 dark:text-rose-300")}>
+						{actionFeedback?.success ? <CheckCircle2 className="h-8 w-8" /> : <AlertCircle className="h-8 w-8" />}
+					</div>
+					<DialogHeader className="text-center sm:text-center">
+						<DialogTitle>{actionFeedback?.title}</DialogTitle>
+						<DialogDescription>{actionFeedback?.description}</DialogDescription>
+					</DialogHeader>
+					<DialogFooter>
+						<Button className="w-full sm:w-auto" onClick={() => setActionFeedback(null)}>Mengerti</Button>
 					</DialogFooter>
 				</DialogContent>
 			</Dialog>
@@ -1129,7 +1146,7 @@ function EditCampaignDialog({
 	const [isActive, setIsActive] = useState(true);
 	const [files, setFiles] = useState<File[]>([]);
 	const [deleteImageTarget, setDeleteImageTarget] = useState<number | null>(null);
-	const [deleteImageFeedback, setDeleteImageFeedback] = useState<{ title: string; description: string; success: boolean } | null>(null);
+	const [deleteImageFeedback, setDeleteImageFeedback] = useState<{ title: string; description: string; success: boolean; closeEditor?: boolean } | null>(null);
 
 	useEffect(() => {
 		if (!campaign) return;
@@ -1199,23 +1216,23 @@ function EditCampaignDialog({
 				});
 			}
 
-			toast({
-				title: "Berhasil",
-				description: "Safety Campaign berhasil diperbarui.",
+			setDeleteImageFeedback({
+				title: "Safety Campaign berhasil diperbarui",
+				description: files.length > 0
+					? "Informasi campaign dan poster berhasil disimpan."
+					: "Informasi Safety Campaign berhasil diperbarui.",
+				success: true,
+				closeEditor: true,
 			});
 
 			setFiles([]);
-			onOpenChange(false);
 		} catch (error) {
 			console.error(error);
 
-			toast({
-				title: "Gagal",
-				description:
-					error instanceof Error
-						? error.message
-						: "Gagal memperbarui Safety Campaign.",
-				variant: "destructive",
+			setDeleteImageFeedback({
+				title: "Gagal memperbarui Safety Campaign",
+				description: error instanceof Error ? error.message : "Gagal memperbarui Safety Campaign.",
+				success: false,
 			});
 		}
 	};
@@ -1492,7 +1509,11 @@ function EditCampaignDialog({
 					<DialogDescription>{deleteImageFeedback?.description}</DialogDescription>
 				</DialogHeader>
 				<DialogFooter>
-					<Button className="w-full sm:w-auto" onClick={() => setDeleteImageFeedback(null)}>Mengerti</Button>
+					<Button className="w-full sm:w-auto" onClick={() => {
+						const shouldCloseEditor = deleteImageFeedback?.closeEditor ?? false;
+						setDeleteImageFeedback(null);
+						if (shouldCloseEditor) onOpenChange(false);
+					}}>Mengerti</Button>
 				</DialogFooter>
 			</DialogContent>
 		</Dialog>
