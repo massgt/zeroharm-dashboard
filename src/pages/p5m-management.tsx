@@ -265,7 +265,6 @@ export default function P5MManagement() {
         <p className="text-xs text-muted-foreground">{importProgress.created} baru · {importProgress.updated} diperbarui · {importProgress.skipped} dilewati</p>
       </div>
       {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
-      </div>
       <p className="text-xs text-muted-foreground">Tanggal yang belum memiliki laporan dapat ditambahkan atau diperbarui. Jadwal yang sudah memiliki laporan akan dilewati agar riwayat tidak berubah.</p>
     </section>
 
