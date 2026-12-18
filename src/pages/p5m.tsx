@@ -26,6 +26,7 @@ export default function P5M() {
   const [date, setDate] = useState(localToday());
   const [detail, setDetail] = useState<ScheduleDetail | null>(null);
   const [shift, setShift] = useState<"DAY" | "NIGHT" | "MOBILE">("DAY");
+  const [includeMobileCoverage, setIncludeMobileCoverage] = useState(false);
   const [conflictLock, setConflictLock] = useState<ShiftLock | null>(null);
   const [lateReason, setLateReason] = useState("");
   const [notes, setNotes] = useState("");
@@ -120,7 +121,7 @@ export default function P5M() {
     try {
       await customFetch("/api/p5m/submissions", {
         method: "POST",
-        body: JSON.stringify({ scheduleId: detail.id, shift, lateReason, notes, items: detail.items.map(item => items[item.id]) }),
+        body: JSON.stringify({ scheduleId: detail.id, shift, approvalCoverage: shift === "DAY" && includeMobileCoverage ? ["DAY", "MOBILE"] : [shift], lateReason, notes, items: detail.items.map(item => items[item.id]) }),
         responseType: "json", credentials: "include",
       });
       setFeedback({ title: "Laporan P5M berhasil dikirim", description: "Laporan sudah tersimpan dan tercatat pada riwayat.", variant: "success" });
@@ -180,7 +181,10 @@ export default function P5M() {
           <div className={`rounded-lg p-3 space-y-1 ${items[item.id]?.isCompliant === false ? "bg-rose-100/70" : "bg-emerald-100/60"}`}><p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Tema Aktual {items[item.id]?.isCompliant === false && <span className="text-rose-700">· Wajib diisi</span>}</p>{items[item.id]?.isCompliant===true?<p className="text-sm font-medium">{item.activityTitle}</p>:<><Input placeholder="Ketik tema aktual yang disampaikan" value={items[item.id]?.actualTitle??""} onChange={e=>setItems(old=>({...old,[item.id]:{...old[item.id],actualTitle:e.target.value}}))} className={validationAttempted && !items[item.id]?.actualTitle?.trim() ? "border-rose-500 ring-1 ring-rose-500 focus-visible:ring-rose-500" : ""}/>{validationAttempted && !items[item.id]?.actualTitle?.trim() && <p className="text-xs font-medium text-rose-700">Tema aktual wajib diisi karena status Tidak sesuai.</p>}</>}</div>
           <Input placeholder="Keterangan (opsional)" value={items[item.id]?.notes??""} onChange={e=>setItems(old=>({...old,[item.id]:{...old[item.id],notes:e.target.value}}))}/>
         </section>)}
+        <>
+        {role === "supervisor" && shift === "DAY" && <section className="rounded-xl border border-blue-200 bg-blue-50/70 p-3 sm:p-4"><label className="flex cursor-pointer items-start gap-3 text-sm"><input type="checkbox" className="mt-1 h-4 w-4" checked={includeMobileCoverage} onChange={e => setIncludeMobileCoverage(e.target.checked)} /><span><b>Cakup approval FTW Tim Mobile</b><span className="mt-1 block text-xs text-muted-foreground">Jika dipilih, Anda menjadi pengawas approval FTW untuk Shift 1 dan Tim Mobile pada tanggal ini. Jika tidak dipilih, hanya Shift 1.</span></span></label></section>}
         <section className="space-y-3 rounded-xl border border-slate-200 bg-slate-50/80 p-3 shadow-sm sm:rounded-2xl sm:p-5"><div className="space-y-1"><label className="text-sm font-medium">Alasan Keterlambatan {isPastEntry && <span className="text-rose-700">· Wajib diisi</span>}</label><Input value={lateReason} onChange={e=>setLateReason(e.target.value)} placeholder={isPastEntry ? "Jelaskan alasan keterlambatan pengisian" : "Alasan keterlambatan (otomatis wajib untuk tanggal sebelumnya)"} className={validationAttempted && isPastEntry && !lateReason.trim() ? "border-rose-500 ring-1 ring-rose-500 focus-visible:ring-rose-500" : ""}/>{validationAttempted && isPastEntry && !lateReason.trim() && <p className="text-xs font-medium text-rose-700">Alasan keterlambatan wajib diisi untuk tanggal sebelumnya.</p>}</div><div className="space-y-1"><label className="text-sm font-medium">Catatan Umum <span className="text-muted-foreground">(Opsional)</span></label><Input value={notes} onChange={e=>setNotes(e.target.value)} placeholder="Catatan umum (opsional)"/></div></section>
+        </>
         {error&&<p role="alert" className="text-sm text-destructive">{error}</p>}
         {selectedShiftLock && <div role="alert" className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950 dark:border-amber-900 dark:bg-amber-950/30 dark:text-amber-100"><b>Laporan untuk tanggal dan shift ini sudah dibuat.</b><p className="mt-1">{selectedShiftLock.supervisorName} · NIK {selectedShiftLock.nik ?? "-"} · {new Date(selectedShiftLock.submittedAt).toLocaleString("id-ID")}</p><p className="mt-1">Tema: {selectedShiftLock.actualTitle || "Tema aktual belum tersedia"}</p></div>}
         <Button type="submit" className="h-11 w-full bg-blue-600 hover:bg-blue-700" disabled={submitting || Boolean(selectedShiftLock)}>{submitting?"Mengirim...":"Kirim Laporan P5M"}</Button>
