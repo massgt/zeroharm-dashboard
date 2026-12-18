@@ -43,6 +43,7 @@ export default function P5MMonitoring() {
   const [to, setTo] = useState(today());
   const [shift, setShift] = useState("ALL");
   const [nik, setNik] = useState("ALL");
+  const [historySearch, setHistorySearch] = useState("");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [selected, setSelected] = useState<Report | null>(null);
@@ -53,7 +54,8 @@ export default function P5MMonitoring() {
       const params = new URLSearchParams({ from, to });
       if (shift !== "ALL") params.set("shift", shift);
       if (nik !== "ALL") params.set("nik", nik);
-      if (globalSearch.trim()) params.set("search", globalSearch.trim());
+      const combinedSearch = [historySearch, globalSearch].filter(Boolean).join(" ").trim();
+      if (combinedSearch) params.set("search", combinedSearch);
       params.set("page", String(pageToLoad)); params.set("pageSize", String(pageSize));
       const result = await customFetch<ReportsResponse>(`/api/p5m/reports?${params.toString()}`, { responseType: "json", credentials: "include" });
       setReports(result.data); setTotalReports(result.total); setTotalPages(result.totalPages); setSummary(result.summary); setTrend(result.trend); setSupervisors(result.supervisors);
@@ -66,7 +68,7 @@ export default function P5MMonitoring() {
     if (!isAuthenticated || !["admin", "pjo"].includes(role)) return;
     const timeout = window.setTimeout(() => { setPage(1); void load(1); }, 300);
     return () => window.clearTimeout(timeout);
-  }, [globalSearch]);
+  }, [globalSearch, historySearch]);
 
   const total = summary.totalItems;
   const compliant = summary.compliant;
@@ -78,7 +80,8 @@ export default function P5MMonitoring() {
   const exportParams = new URLSearchParams({ from, to });
   if (shift !== "ALL") exportParams.set("shift", shift);
   if (nik !== "ALL") exportParams.set("nik", nik);
-  if (globalSearch.trim()) exportParams.set("search", globalSearch.trim());
+  const exportSearch = [historySearch, globalSearch].filter(Boolean).join(" ").trim();
+  if (exportSearch) exportParams.set("search", exportSearch);
 
   return <main className="mx-auto w-full max-w-7xl space-y-4 px-3 pb-6 sm:space-y-6 sm:px-5">
     <header className="relative isolate min-h-[142px] overflow-hidden rounded-2xl bg-gradient-to-br from-sky-500 via-blue-600 to-indigo-800 px-4 py-4 text-white shadow-lg sm:min-h-[178px] sm:px-7 sm:py-6">
@@ -99,6 +102,7 @@ export default function P5MMonitoring() {
       <label className="text-sm">Sampai tanggal<input type="date" className="mt-1 h-10 w-full rounded-md border bg-background px-3" value={to} onChange={e=>{setTo(e.target.value);setPage(1)}}/></label>
       <label className="text-sm">Shift<select className="mt-1 h-10 w-full rounded-md border bg-background px-3" value={shift} onChange={e=>{setShift(e.target.value);setPage(1)}}><option value="ALL">Semua Shift</option><option value="DAY">Shift 1</option><option value="NIGHT">Shift 2</option><option value="MOBILE">Tim Mobile</option></select></label>
       <label className="text-sm sm:col-span-3">Pengawas<select className="mt-1 h-10 w-full rounded-md border bg-background px-3" value={nik} onChange={e=>{setNik(e.target.value);setPage(1)}}><option value="ALL">Semua Pengawas</option>{supervisors.map(person=><option key={person.nik} value={person.nik}>{person.nik} — {person.name}</option>)}</select></label>
+      <label className="text-sm sm:col-span-3">Cari riwayat P5M<input type="search" placeholder="Nama/NIK pengawas, judul, shift, status, atau keterangan..." className="mt-1 h-10 w-full rounded-md border bg-background px-3" value={historySearch} onChange={e=>{setHistorySearch(e.target.value);setPage(1)}} /></label>
       <div className="sm:col-span-3 flex flex-wrap items-center justify-between gap-3"><p className="text-xs text-muted-foreground">Filter diterapkan pada ringkasan, grafik, tabel, dan file export.</p><div className="flex gap-2"><Button onClick={()=>{if(page!==1)setPage(1);else void load()}} disabled={loading}>{loading?<><LoaderCircle className="mr-2 h-4 w-4 animate-spin"/>Memuat</>:"Terapkan Filter"}</Button><a href={`/api/p5m/reports/export?${exportParams.toString()}`} className="inline-flex h-9 items-center gap-2 rounded-md border border-emerald-700/30 bg-emerald-600 px-3 text-sm font-medium text-white shadow-sm transition-colors hover:bg-emerald-700"><FileSpreadsheet className="h-4 w-4"/> Export Excel</a></div></div>
     </section>
     {error && <p className="text-sm text-destructive">{error}</p>}
