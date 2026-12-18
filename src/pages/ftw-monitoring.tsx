@@ -48,6 +48,7 @@ export default function FTWMonitoring() {
   const { query: globalSearch } = useGlobalSearch();
   const [reports, setReports] = useState<FTWReport[]>([]);
   const [loading, setLoading] = useState(true);
+  const [exporting, setExporting] = useState(false);
   const [error, setError] = useState("");
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
@@ -88,6 +89,34 @@ export default function FTWMonitoring() {
     return () => { active = false; };
   }, [isAuthenticated, role, canMonitor, from, to, shift, status, search, globalSearch, page]);
 
+  const handleExport = async () => {
+    setExporting(true);
+    try {
+      const params = new URLSearchParams();
+      if (from) params.set("from", from);
+      if (to) params.set("to", to);
+      if (shift !== "ALL") params.set("shift", shift);
+      if (status !== "ALL") params.set("status", status);
+      const combinedSearch = [search, globalSearch].filter(Boolean).join(" ").trim();
+      if (combinedSearch) params.set("search", combinedSearch);
+      const blob = await customFetch<Blob>("/api/ftw/history/export?" + params.toString(), {
+        responseType: "blob", credentials: "include",
+      });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = "Riwayat_FTW_" + new Date().toISOString().slice(0, 10) + ".xlsx";
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(url);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Gagal mengekspor riwayat FTW.");
+    } finally {
+      setExporting(false);
+    }
+  };
+
   const visible = reports;
   const dayCount = summary.dayCount;
   const nightCount = summary.nightCount;
@@ -126,7 +155,7 @@ export default function FTWMonitoring() {
     <section className="rounded-xl border bg-card p-4 shadow-sm"><div className="mb-3 flex flex-wrap items-center justify-between gap-2"><div><h2 className="font-semibold">Distribusi Hasil Pemeriksaan</h2><p className="text-xs text-muted-foreground">Proporsi status fatigue pada data yang sedang difilter</p></div><span className="text-xs text-muted-foreground">{totalReports} pemeriksaan</span></div><div className="flex h-3 overflow-hidden rounded-full bg-slate-100">{totalReports>0&&<><div className="bg-emerald-500" style={{width:`${safeCount/totalReports*100}%`}}/><div className="bg-amber-400" style={{width:`${personalCount/totalReports*100}%`}}/><div className="bg-orange-500" style={{width:`${supervisorCount/totalReports*100}%`}}/><div className="bg-rose-500" style={{width:`${unfitCount/totalReports*100}%`}}/></>}</div><div className="mt-3 flex flex-wrap gap-x-5 gap-y-2 text-xs"><span className="flex items-center gap-2"><i className="h-2.5 w-2.5 rounded-full bg-emerald-500"/>Aman ({safeCount})</span><span className="flex items-center gap-2"><i className="h-2.5 w-2.5 rounded-full bg-amber-400"/>Pribadi ({personalCount})</span><span className="flex items-center gap-2"><i className="h-2.5 w-2.5 rounded-full bg-orange-500"/>Pengawas ({supervisorCount})</span><span className="flex items-center gap-2"><i className="h-2.5 w-2.5 rounded-full bg-rose-500"/>Tidak dapat bekerja ({unfitCount})</span></div><div className="mt-3 flex flex-wrap gap-4 border-t pt-3 text-xs text-muted-foreground"><span>Day Shift: <b className="text-slate-900">{dayCount}</b></span><span>Night Shift: <b className="text-slate-900">{nightCount}</b></span></div></section>
 
     <section className="overflow-hidden rounded-xl border bg-card shadow-sm">
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b p-4"><div><h2 className="font-semibold">Riwayat Laporan FTW</h2><p className="text-xs text-muted-foreground">Data laporan dan jawaban pemeriksaan personel</p></div><span className="text-xs text-muted-foreground">{totalReports} laporan ditemukan</span></div>
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b p-4"><div><h2 className="font-semibold">Riwayat Laporan FTW</h2><p className="text-xs text-muted-foreground">Data laporan dan jawaban pemeriksaan personel</p></div><div className="flex flex-wrap items-center gap-3"><span className="text-xs text-muted-foreground">{totalReports} laporan ditemukan</span><Button size="sm" onClick={handleExport} disabled={exporting || loading || totalReports === 0}>{exporting ? "Menyiapkan Excel..." : "Export Excel"}</Button></div></div>
       {loading ? <div className="space-y-4 p-5 sm:p-6"><div className="flex items-center gap-3 rounded-xl border border-blue-100 bg-blue-50/70 p-4"><div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-blue-100 text-blue-700"><LoaderCircle className="h-5 w-5 animate-spin" /></div><div className="min-w-0"><p className="font-semibold text-slate-900">Memuat riwayat FTW</p><p className="mt-0.5 text-sm text-slate-600">Sedang mengambil data pemeriksaan personel. Mohon tunggu sebentar.</p></div></div><div className="space-y-2" aria-hidden="true"><div className="h-10 animate-pulse rounded-lg bg-slate-100" /><div className="h-10 animate-pulse rounded-lg bg-slate-100" /><div className="h-10 animate-pulse rounded-lg bg-slate-100" /></div></div> : error ? <p role="alert" className="p-6 text-sm text-destructive">{error}</p> : totalReports === 0 ? <p className="p-8 text-center text-sm text-muted-foreground">Tidak ada laporan FTW pada filter ini.</p> : <div className="overflow-x-auto"><table className="w-full min-w-[850px] text-sm"><thead className="bg-muted/50 text-left"><tr><th className="p-3">Tanggal & Shift</th><th className="p-3">NIK</th><th className="p-3">Nama Personel</th><th className="p-3">Jabatan</th><th className="p-3">Kategori</th><th className="p-3">Score</th><th className="p-3">Status Kelelahan</th><th className="p-3">Waktu Submit</th><th className="p-3 text-right">Detail</th></tr></thead><tbody>{visible.map(report=><tr key={report.id} className="border-t hover:bg-muted/30"><td className="whitespace-nowrap p-3">{formatDate(report.eventDate)}<span className="ml-2 text-xs text-muted-foreground">{report.shift==="DAY"?"Day":"Night"}</span></td><td className="whitespace-nowrap p-3 font-medium">{report.nik}</td><td className="p-3">{report.member?.name ?? "Nama tidak ditemukan"}</td><td className="p-3">{report.member?.jabatan ?? "—"}</td><td className="p-3">{report.category==="NON_DRIVER"?"Non-Driver":report.category==="DRIVER"?"Driver":"General"}</td><td className="p-3 font-semibold tabular-nums">{report.totalScore}</td><td className="p-3"><span className={`inline-flex rounded-full px-2.5 py-1 text-xs font-semibold ring-1 ring-inset ${statusTone(report.fatigueStatus)}`}>{statusLabel(report.fatigueStatus)}</span></td><td className="whitespace-nowrap p-3">{new Date(report.submittedAt).toLocaleString("id-ID")}</td><td className="p-3 text-right"><Button size="sm" variant="outline" onClick={()=>setSelected(report)}>Lihat Detail</Button></td></tr>)}</tbody></table></div>}
       {totalReports>pageSize&&<footer className="flex items-center justify-between gap-3 border-t p-3 text-sm"><span className="text-muted-foreground">Menampilkan {(page-1)*pageSize+1}–{Math.min(page*pageSize,totalReports)} dari {totalReports}</span><div className="flex items-center gap-2"><Button size="sm" variant="outline" disabled={page<=1} onClick={()=>setPage(p=>Math.max(1,p-1))}>Sebelumnya</Button><span className="text-xs text-muted-foreground">{page}/{totalPages}</span><Button size="sm" variant="outline" disabled={page>=totalPages} onClick={()=>setPage(p=>Math.min(totalPages,p+1))}>Berikutnya</Button></div></footer>}
     </section>
