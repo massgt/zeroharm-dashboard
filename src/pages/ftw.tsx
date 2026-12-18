@@ -11,7 +11,7 @@ type Option = { id: string; optionLabel: string; optionValue: string; score: num
 type Question = { id: string; sequenceNo: number; questionText: string; answerType: "BOOLEAN" | "SINGLE_CHOICE" | "MULTIPLE_CHOICE" | "TEXT" | "NUMBER"; isRequired: boolean; helpText?: string | null; description?: string | null; options: Option[] };
 type Questionnaire = { id: string; title: string; description?: string | null; category: string; questions: Question[] };
 type Answer = { answerBoolean?: boolean; answerText?: string; answerNumber?: number; selectedOptionIds?: string[]; note?: string };
-type Submission = { id: string; nik: string; eventDate: string; shift: "DAY" | "NIGHT"; category: string; submittedAt: string; totalScore: number; fatigueStatus: string; answers: Answer[] };
+type Submission = { id: string; nik: string; eventDate: string; shift: "DAY" | "NIGHT" | "MOBILE"; category: string; submittedAt: string; totalScore: number; fatigueStatus: string; answers: Answer[] };
 const localTodayWita = () => {
   const parts = new Intl.DateTimeFormat("en-CA", {
     timeZone: "Asia/Makassar", year: "numeric", month: "2-digit", day: "2-digit",
@@ -40,7 +40,7 @@ export default function FTW() {
   const [form, setForm] = useState<Questionnaire | null>(null);
   const [answers, setAnswers] = useState<Record<string, Answer>>({});
   const [eventDate, setEventDate] = useState(localTodayWita);
-  const [shift, setShift] = useState<"DAY" | "NIGHT">(getWitaShift);
+  const [shift, setShift] = useState<"DAY" | "NIGHT" | "MOBILE">(getWitaShift);
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
@@ -78,13 +78,6 @@ export default function FTW() {
   const currentWitaShift = getWitaShift();
   const isPastEventDate = eventDate < todayWita;
   const isFutureEventDate = eventDate > todayWita;
-  const canSelectFtwShift = (value: "DAY" | "NIGHT") =>
-    isPastEventDate || (!isFutureEventDate && value === currentWitaShift);
-
-  useEffect(() => {
-    if (!isPastEventDate && shift !== currentWitaShift) setShift(currentWitaShift);
-  }, [eventDate, currentWitaShift, shift]);
-
   const alreadySubmitted = history.find(item => item.nik === nik && item.eventDate === eventDate && item.shift === shift);
   const requiredCount = form?.questions.filter(q => q.isRequired).length ?? 0;
   const answeredCount = useMemo(() => form?.questions.filter(q => q.isRequired).filter(q => {
@@ -103,8 +96,8 @@ export default function FTW() {
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!form) return;
-    if (isFutureEventDate || !canSelectFtwShift(shift)) {
-      const message = "Pengisian FTW hanya dapat dilakukan pada shift yang sedang berjalan sesuai waktu WITA.";
+    if (isFutureEventDate) {
+      const message = "Pengisian FTW tidak dapat dilakukan untuk tanggal mendatang.";
       setError(message);
       toast({ title: "Shift belum dimulai", description: message, variant: "destructive" });
       return;
@@ -147,7 +140,7 @@ export default function FTW() {
         {form.description && <p className="text-sm text-muted-foreground">{form.description}</p>}
         <div className="grid gap-3 sm:grid-cols-2">
           <div><label className="mb-1 block text-sm font-medium">Tanggal Pemeriksaan</label><Input type="date" value={eventDate} onChange={e => setEventDate(e.target.value)} required /></div>
-          <div><label className="mb-1 block text-sm font-medium">Shift</label><select className="h-10 w-full rounded-md border bg-background px-3 text-sm" value={shift} onChange={e => { const next = e.target.value as "DAY" | "NIGHT"; if (canSelectFtwShift(next)) setShift(next); }}><option value="DAY" disabled={!canSelectFtwShift("DAY")}>Day Shift · 07:00–18:59 WITA</option><option value="NIGHT" disabled={!canSelectFtwShift("NIGHT")}>Night Shift · 19:00–06:59 WITA</option></select><p className="mt-1 text-xs text-muted-foreground">{isPastEventDate ? "Tanggal sebelumnya: kedua shift dapat dipilih." : isFutureEventDate ? "Tanggal mendatang belum dapat diisi." : `Shift aktif saat ini: ${currentWitaShift === "DAY" ? "Day Shift (07:00–18:59)" : "Night Shift (19:00–06:59)"} WITA.`}</p></div>
+          <div><label className="mb-1 block text-sm font-medium">Shift</label><select className="h-10 w-full rounded-md border bg-background px-3 text-sm" value={shift} onChange={e => { const next = e.target.value as "DAY" | "NIGHT" | "MOBILE"; setShift(next); }}><option value="DAY">Shift 1 · 07:00–09:00 batas H+2</option><option value="MOBILE">Tim Mobile · 07:00–09:00 batas H+2</option><option value="NIGHT">Shift 2 · 19:00–21:00 batas H+2</option></select><p className="mt-1 text-xs text-muted-foreground">{isFutureEventDate ? "Tanggal mendatang belum dapat diisi." : "Pilih shift sesuai kelompok kerja saat pemeriksaan dilakukan. Batas pengisian: Shift 1 dan Tim Mobile pukul 09:00 WITA; Shift 2 pukul 21:00 WITA."}</p></div>
         </div>
         <div className="flex items-center justify-between gap-3"><p className="text-xs text-slate-600">Kategori: General · Terjawab: {alreadySubmitted ? requiredCount : answeredCount}/{requiredCount} pertanyaan wajib</p><span className={`rounded-full px-3 py-1 text-xs font-semibold ${alreadySubmitted ? "bg-emerald-100 text-emerald-800" : "bg-sky-100 text-sky-800"}`}>{alreadySubmitted ? "Sudah diisi" : "Wajib diisi"}</span></div>
       </div>
@@ -155,7 +148,7 @@ export default function FTW() {
         <section className={`rounded-xl border p-4 shadow-sm sm:p-6 ${statusCardTone(alreadySubmitted.fatigueStatus).card}`}>
           <div className="flex flex-col items-center gap-3 sm:flex-row sm:items-start sm:gap-4"><img src={statusMascot(alreadySubmitted.fatigueStatus)} alt={`Maskot ${statusLabel(alreadySubmitted.fatigueStatus)}`} className="h-28 w-24 shrink-0 object-contain sm:h-44 sm:w-36" /><div className="w-full min-w-0">
             <h2 className={`text-lg font-bold ${statusCardTone(alreadySubmitted.fatigueStatus).heading}`}>FTW sudah diisi untuk shift ini</h2>
-            <p className={`mt-1 text-sm ${statusCardTone(alreadySubmitted.fatigueStatus).body}`}>Kamu sudah mengirim pemeriksaan pada {formatDate(alreadySubmitted.eventDate)} untuk {alreadySubmitted.shift === "DAY" ? "Day Shift" : "Night Shift"}. Pengisian FTW hanya dapat dilakukan satu kali dalam satu shift.</p>
+            <p className={`mt-1 text-sm ${statusCardTone(alreadySubmitted.fatigueStatus).body}`}>Kamu sudah mengirim pemeriksaan pada {formatDate(alreadySubmitted.eventDate)} untuk {alreadySubmitted.shift === "DAY" ? "Shift 1" : alreadySubmitted.shift === "MOBILE" ? "Tim Mobile" : "Shift 2"}. Pengisian FTW hanya dapat dilakukan satu kali dalam satu shift.</p>
             <div className={`mt-4 rounded-lg border bg-white p-4 ${statusCardTone(alreadySubmitted.fatigueStatus).detail}`}><p className="text-xs text-slate-500">Status pemeriksaan</p><p className={`mt-1 font-semibold ${statusCardTone(alreadySubmitted.fatigueStatus).heading}`}>{statusLabel(alreadySubmitted.fatigueStatus)}</p><p className="mt-1 text-sm text-slate-600">Total skor: {alreadySubmitted.totalScore}</p></div>
           </div></div>
         </section>
