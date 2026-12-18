@@ -263,7 +263,7 @@ export default function P5MManagement() {
         <div className="flex justify-between text-xs text-muted-foreground"><span>Progres import</span><span>{Math.round((importProgress.processed / importProgress.total) * 100)}% · {importProgress.processed}/{importProgress.total}</span></div>
         <div className="h-2 w-full overflow-hidden rounded-full bg-muted"><div className="h-full rounded-full bg-primary transition-all duration-200" style={{ width: `${Math.round((importProgress.processed / importProgress.total) * 100)}%` }}/></div>
         <p className="text-xs text-muted-foreground">{importProgress.created} baru · {importProgress.updated} diperbarui · {importProgress.skipped} dilewati</p>
-      </div>
+      </div>}
       {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
       <p className="text-xs text-muted-foreground">Tanggal yang belum memiliki laporan dapat ditambahkan atau diperbarui. Jadwal yang sudah memiliki laporan akan dilewati agar riwayat tidak berubah.</p>
     </section>
