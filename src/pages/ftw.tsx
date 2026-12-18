@@ -75,8 +75,6 @@ export default function FTW() {
   }, [isAuthenticated, role, canUseFtw]);
 
   const todayWita = localTodayWita();
-  const currentWitaShift = getWitaShift();
-  const isPastEventDate = eventDate < todayWita;
   const isFutureEventDate = eventDate > todayWita;
   const alreadySubmitted = history.find(item => item.nik === nik && item.eventDate === eventDate && item.shift === shift);
   const requiredCount = form?.questions.filter(q => q.isRequired).length ?? 0;
