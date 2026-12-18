@@ -63,6 +63,10 @@ export default function FTWMonitoring() {
   const canMonitor = ["admin", "pjo", "supervisor"].includes(role);
 
   useEffect(() => {
+    setPage(1);
+  }, [globalSearch]);
+
+  useEffect(() => {
     if (!isAuthenticated || !canMonitor) { setLoading(false); return; }
     let active = true;
     const params = new URLSearchParams({ page: String(page), pageSize: String(pageSize), paginated: "true" });
