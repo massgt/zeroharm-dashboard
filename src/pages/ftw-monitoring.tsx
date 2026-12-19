@@ -29,8 +29,6 @@ type FTWReport = {
   answers: FTWAnswer[];
 };
 type FTWHistoryResponse = { data: FTWReport[]; total: number; page: number; pageSize: number; totalPages: number; summary: { total: number; dayCount: number; nightCount: number; safeCount: number; personalCount: number; supervisorCount: number; unfitCount: number } };
-type ApprovalItem = { id: string; nik: string; eventDate: string; shift: "DAY" | "NIGHT" | "MOBILE"; totalScore: number; fatigueStatus: string; submittedAt: string; approvalStatus: "QUEUED" | "PENDING"; assignedSupervisorUserId?: string | null; name?: string | null; jabatan?: string | null; department?: string | null };
-type LateRequest = { id: string; reportType: "FTW" | "P5M"; nik: string; eventDate: string; shift: string; reason: string; status: "PENDING" | "APPROVED" | "REJECTED"; createdAt: string };
 
 const formatDate = (value: string) => {
   const [y, m, d] = value.slice(0, 10).split("-").map(Number);
@@ -62,13 +60,7 @@ export default function FTWMonitoring() {
   const [totalPages, setTotalPages] = useState(1);
   const [summary, setSummary] = useState({ total: 0, dayCount: 0, nightCount: 0, safeCount: 0, personalCount: 0, supervisorCount: 0, unfitCount: 0 });
   const [selected, setSelected] = useState<FTWReport | null>(null);
-  const [approvalQueue, setApprovalQueue] = useState<ApprovalItem[]>([]);
-  const [lateRequests, setLateRequests] = useState<LateRequest[]>([]);
-  const [reviewNotes, setReviewNotes] = useState<Record<string, string>>({});
-  const [backupReasons, setBackupReasons] = useState<Record<string, string>>({});
-  const [processingId, setProcessingId] = useState("");
   const pageSize = 10;
-  const isAdmin = role === "admin";
   const canMonitor = ["admin", "pjo", "supervisor"].includes(role);
 
   useEffect(() => {
@@ -96,39 +88,6 @@ export default function FTWMonitoring() {
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
   }, [isAuthenticated, role, canMonitor, from, to, shift, status, search, globalSearch, page]);
-
-  useEffect(() => {
-    if (!isAuthenticated || !canMonitor) return;
-    let active = true;
-    const tasks: Promise<unknown>[] = [customFetch<ApprovalItem[]>("/api/ftw/approval-queue", { responseType: "json", credentials: "include" }).then(rows => { if (active) setApprovalQueue(rows); })];
-    if (isAdmin || role === "pjo") tasks.push(customFetch<LateRequest[]>("/api/ftw/late-requests?status=PENDING", { responseType: "json", credentials: "include" }).then(rows => { if (active) setLateRequests(rows); }));
-    Promise.all(tasks).catch(err => { if (active) setError(err instanceof Error ? err.message : "Gagal memuat antrean FTW."); });
-    return () => { active = false; };
-  }, [isAuthenticated, canMonitor, role, isAdmin]);
-
-  async function decideApproval(item: ApprovalItem, decision: "APPROVED" | "REJECTED") {
-    const note = (reviewNotes[item.id] ?? "").trim();
-    const backupReason = (backupReasons[item.id] ?? "").trim();
-    if (decision === "REJECTED" && !note) { setError("Catatan wajib diisi untuk menolak FTW."); return; }
-    if (isAdmin && !backupReason) { setError("Alasan HSE/Admin mengambil alih approval wajib diisi."); return; }
-    setProcessingId(item.id); setError("");
-    try {
-      await customFetch(`/api/ftw/submissions/${item.id}/approval`, { method: "PATCH", body: JSON.stringify({ decision, note, backupReason }), responseType: "json", credentials: "include" });
-      setApprovalQueue(rows => rows.filter(row => row.id !== item.id));
-    } catch (err) { setError(err instanceof Error ? err.message : "Gagal memproses approval FTW."); }
-    finally { setProcessingId(""); }
-  }
-
-  async function reviewLateRequest(item: LateRequest, decision: "APPROVED" | "REJECTED") {
-    const reviewNote = (reviewNotes[item.id] ?? "").trim();
-    if (decision === "REJECTED" && !reviewNote) { setError("Alasan penolakan izin wajib diisi."); return; }
-    setProcessingId(item.id); setError("");
-    try {
-      await customFetch(`/api/ftw/late-requests/${item.id}/review`, { method: "PATCH", body: JSON.stringify({ decision, reviewNote }), responseType: "json", credentials: "include" });
-      setLateRequests(rows => rows.filter(row => row.id !== item.id));
-    } catch (err) { setError(err instanceof Error ? err.message : "Gagal memproses izin keterlambatan."); }
-    finally { setProcessingId(""); }
-  }
 
   const handleExport = async () => {
     setExporting(true);
@@ -175,17 +134,6 @@ export default function FTWMonitoring() {
       <p className="mt-1 max-w-2xl text-sm text-slate-300">Pantau hasil pemeriksaan kesiapan kerja seluruh personel, distribusi status fatigue, dan tindak lanjut berdasarkan periode serta shift.</p>
     </header>
 
-    <section className="space-y-4 rounded-xl border bg-card p-4 shadow-sm">
-      <div><h2 className="font-semibold">Antrean Approval FTW</h2><p className="text-xs text-muted-foreground">FTW yang menunggu penanggung jawab. HSE/Admin dapat mengambil alih sebagai approver cadangan dengan alasan.</p></div>
-      {approvalQueue.length === 0 ? <p className="text-sm text-muted-foreground">Tidak ada FTW yang menunggu approval.</p> : approvalQueue.map(item => <article key={item.id} className="space-y-3 rounded-lg border p-3">
-        <div className="flex flex-wrap items-start justify-between gap-2"><div><p className="font-semibold">{item.name ?? "Nama tidak ditemukan"} · {item.nik}</p><p className="text-xs text-muted-foreground">{formatDate(item.eventDate)} · {item.shift === "DAY" ? "Shift 1" : item.shift === "MOBILE" ? "Tim Mobile" : "Shift 2"} · {item.jabatan ?? "—"}</p></div><span className="rounded-full bg-amber-100 px-2 py-1 text-xs font-semibold text-amber-800">{item.approvalStatus === "QUEUED" ? "Menunggu penanggung jawab" : "Menunggu approval"}</span></div>
-        <p className="text-sm">Status FTW: <b>{statusLabel(item.fatigueStatus)}</b> · Skor {item.totalScore}</p>
-        <label className="block space-y-1 text-xs font-medium text-muted-foreground">Catatan approval / penolakan<textarea className="min-h-16 w-full rounded-md border bg-background p-2 text-sm text-foreground" value={reviewNotes[item.id] ?? ""} onChange={e=>setReviewNotes(old=>({...old,[item.id]:e.target.value}))} placeholder="Wajib jika menolak"/></label>
-        {isAdmin && <label className="block space-y-1 text-xs font-medium text-muted-foreground">Alasan backup HSE/Admin<textarea className="min-h-16 w-full rounded-md border bg-background p-2 text-sm text-foreground" value={backupReasons[item.id] ?? ""} onChange={e=>setBackupReasons(old=>({...old,[item.id]:e.target.value}))} placeholder="Wajib diisi oleh HSE/Admin"/></label>}
-        <div className="flex flex-wrap justify-end gap-2"><Button size="sm" variant="outline" disabled={processingId===item.id || item.approvalStatus==="QUEUED" && !isAdmin} onClick={()=>void decideApproval(item,"REJECTED")}>Tolak</Button><Button size="sm" disabled={processingId===item.id || item.approvalStatus==="QUEUED" && !isAdmin} onClick={()=>void decideApproval(item,"APPROVED")}>{processingId===item.id?"Memproses...":"Setujui FTW"}</Button></div>
-      </article>)}
-    </section>
-    {(isAdmin || role === "pjo") && <section className="space-y-4 rounded-xl border bg-card p-4 shadow-sm"><div><h2 className="font-semibold">Pengajuan Izin Keterlambatan</h2><p className="text-xs text-muted-foreground">{isAdmin ? "HSE/Admin dapat menyetujui atau menolak pengajuan." : "PJO dapat memantau pengajuan seluruh site."}</p></div>{lateRequests.length===0?<p className="text-sm text-muted-foreground">Tidak ada pengajuan yang menunggu.</p>:lateRequests.map(item=><article key={item.id} className="space-y-2 rounded-lg border p-3"><div className="flex flex-wrap justify-between gap-2"><b>{item.reportType} · {item.nik}</b><span className="text-xs text-muted-foreground">{formatDate(item.eventDate)} · {item.shift==="DAY"?"Shift 1":item.shift==="MOBILE"?"Tim Mobile":"Shift 2"}</span></div><p className="text-sm">{item.reason}</p>{isAdmin&&<><label className="block space-y-1 text-xs font-medium text-muted-foreground">Catatan review<textarea className="min-h-16 w-full rounded-md border bg-background p-2 text-sm text-foreground" value={reviewNotes[item.id]??""} onChange={e=>setReviewNotes(old=>({...old,[item.id]:e.target.value}))} placeholder="Wajib jika menolak"/></label><div className="flex justify-end gap-2"><Button size="sm" variant="outline" disabled={processingId===item.id} onClick={()=>void reviewLateRequest(item,"REJECTED")}>Tolak</Button><Button size="sm" disabled={processingId===item.id} onClick={()=>void reviewLateRequest(item,"APPROVED")}>Setujui izin</Button></div></>}</article>)}</section>}
     <section className="rounded-xl border bg-card p-4 shadow-sm space-y-3">
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <label className="space-y-1 text-xs font-medium text-muted-foreground">Dari tanggal<Input type="date" value={from} onChange={e=>{setFrom(e.target.value);setPage(1);}} /></label>
