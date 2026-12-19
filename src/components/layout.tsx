@@ -1,5 +1,5 @@
 import { Link, useLocation } from "wouter";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useGlobalSearch } from "@/search/global-search-context";
 import { useAuth } from "@/auth/auth-context";
 import {
@@ -21,10 +21,13 @@ import {
 import { Avatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
+import { customFetch } from "@/api-client/custom-fetch";
 
 import CompanyLogo from "../assets/LogoMVM.png";
 import CompanyLogoExpanded from "../assets/LogoMVM2.png";
 import userLogo from "@/assets/user.png";
+
+type UserNotification = { id: string; type: string; title: string; message: string; entityType?: string | null; entityId?: string | null; readAt?: string | null; createdAt: string };
 
 export function Layout({ children }: { children: React.ReactNode }) {
 	const [location, setLocation] = useLocation();
@@ -32,9 +35,53 @@ export function Layout({ children }: { children: React.ReactNode }) {
 	const [profileOpen, setProfileOpen] = useState(false);
 	const [sidebarProfileOpen, setSidebarProfileOpen] = useState(false);
 	const [settingsOpen, setSettingsOpen] = useState(false);
+	const [notificationsOpen, setNotificationsOpen] = useState(false);
+	const [notifications, setNotifications] = useState<UserNotification[]>([]);
+	const [notificationsLoading, setNotificationsLoading] = useState(false);
 	const { isAdmin, isAuthenticated, role, nik, displayName, jabatan, logout } = useAuth();
 	const { toast } = useToast();
 	const { query: globalSearch, setQuery: setGlobalSearch } = useGlobalSearch();
+
+	const loadNotifications = async () => {
+		if (!isAuthenticated) { setNotifications([]); return; }
+		setNotificationsLoading(true);
+		try {
+			const rows = await customFetch<UserNotification[]>("/api/notifications/mine", { responseType: "json", credentials: "include" });
+			setNotifications(rows);
+		} catch (error) {
+			toast({ title: "Notifikasi belum dapat dimuat", description: error instanceof Error ? error.message : "Terjadi kesalahan.", variant: "destructive" });
+		} finally { setNotificationsLoading(false); }
+	};
+	useEffect(() => {
+		if (!isAuthenticated) { setNotifications([]); return; }
+		let active = true;
+		const refreshNotifications = async () => {
+			try {
+				const rows = await customFetch<UserNotification[]>("/api/notifications/mine", { responseType: "json", credentials: "include" });
+				if (active) setNotifications(rows);
+			} catch { /* Notification polling must not interrupt the main dashboard. */ }
+		};
+		void refreshNotifications();
+		const interval = window.setInterval(() => { void refreshNotifications(); }, 60000);
+		return () => { active = false; window.clearInterval(interval); };
+	}, [isAuthenticated]);
+	const markNotificationRead = async (id: string) => {
+		try {
+			await customFetch("/api/notifications/" + id + "/read", { method: "PATCH", responseType: "json", credentials: "include" });
+			setNotifications(rows => rows.map(item => item.id === id ? { ...item, readAt: new Date().toISOString() } : item));
+		} catch (error) {
+			toast({ title: "Notifikasi belum dapat ditandai", description: error instanceof Error ? error.message : "Terjadi kesalahan.", variant: "destructive" });
+		}
+	};
+	const markAllNotificationsRead = async () => {
+		try {
+			await customFetch("/api/notifications/read-all", { method: "PATCH", responseType: "json", credentials: "include" });
+			setNotifications(rows => rows.map(item => ({ ...item, readAt: item.readAt ?? new Date().toISOString() })));
+		} catch (error) {
+			toast({ title: "Notifikasi belum dapat ditandai", description: error instanceof Error ? error.message : "Terjadi kesalahan.", variant: "destructive" });
+		}
+	};
+	const unreadNotificationCount = notifications.filter(item => !item.readAt).length;
 
 	const handleLogout = async () => {
 		try {
@@ -542,14 +589,26 @@ ${sidebarOpen ? "translate-x-0" : "-translate-x-full"}
 
 					{/* Right actions */}
 					<div className="flex shrink-0 items-center gap-1 md:gap-4">
-						<Button
-							variant="ghost"
-							size="icon"
-							className="relative shrink-0 text-muted-foreground"
-						>
-							<Bell className="h-5 w-5" />
-
-						</Button>
+						<div className="relative">
+							<Button
+								variant="ghost"
+								size="icon"
+								aria-label="Notifikasi"
+								aria-expanded={notificationsOpen}
+								className="relative shrink-0 text-muted-foreground"
+								disabled={!isAuthenticated}
+								onClick={() => { setNotificationsOpen(open => !open); if (!notificationsOpen) void loadNotifications(); }}
+							>
+								<Bell className="h-5 w-5" />
+								{unreadNotificationCount > 0 && <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-destructive px-1 text-[10px] font-bold text-white">{unreadNotificationCount > 99 ? "99+" : unreadNotificationCount}</span>}
+							</Button>
+							{notificationsOpen && isAuthenticated && <div className="absolute right-0 top-11 z-50 w-[min(92vw,24rem)] rounded-xl border bg-card shadow-xl">
+								<div className="flex items-center justify-between border-b p-3"><div><p className="font-semibold">Notifikasi</p><p className="text-xs text-muted-foreground">{unreadNotificationCount} belum dibaca</p></div><Button size="sm" variant="ghost" disabled={unreadNotificationCount===0} onClick={() => void markAllNotificationsRead()}>Tandai semua dibaca</Button></div>
+								<div className="max-h-[65vh] overflow-y-auto p-2">
+									{notificationsLoading ? <p className="p-4 text-center text-sm text-muted-foreground">Memuat notifikasi...</p> : notifications.length===0 ? <p className="p-4 text-center text-sm text-muted-foreground">Belum ada notifikasi.</p> : notifications.map(item => <button key={item.id} type="button" onClick={() => { if (!item.readAt) void markNotificationRead(item.id); }} className={`mb-1 w-full rounded-lg p-3 text-left transition-colors hover:bg-muted/70 ${item.readAt ? "opacity-70" : "bg-primary/5"}`}><div className="flex items-start justify-between gap-2"><p className="text-sm font-semibold">{item.title}</p>{!item.readAt && <span className="mt-1 h-2 w-2 shrink-0 rounded-full bg-primary"/>}</div><p className="mt-1 text-xs leading-relaxed text-muted-foreground">{item.message}</p><p className="mt-2 text-[10px] text-muted-foreground">{new Date(item.createdAt).toLocaleString("id-ID", { timeZone: "Asia/Makassar" })} WITA</p></button>)}
+								</div>
+							</div>}
+						</div>
 
 						<div className="relative hidden sm:block">
 							<Button
