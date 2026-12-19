@@ -13,6 +13,8 @@ type ScheduleDetail = Schedule & { items: ScheduleItem[]; shiftLocks?: ShiftLock
 type ReportItem = { scheduleItemId: string; isCompliant: boolean; actualTitle: string; notes: string };
 type HistoryResponse = { data: HistoryReport[]; total: number; page: number; pageSize: number; totalPages: number };
 type LateRequest = { id: string; reportType: "FTW" | "P5M"; eventDate: string; shift: "DAY" | "NIGHT" | "MOBILE"; reason: string; status: "PENDING" | "APPROVED" | "REJECTED"; reviewNote?: string | null };
+type CorrectionRequest = { id: string; p5mSubmissionId: string; currentShift: "DAY" | "NIGHT" | "MOBILE"; reason: string; status: "PENDING" | "APPROVED" | "REJECTED"; reviewNote?: string | null };
+type CorrectionAssignment = { p5mSubmissionId: string; eventDate: string; shift: "DAY" | "NIGHT" | "MOBILE"; supervisorUserId: string };
 type HistoryReport = {
   id: string; scheduleDate: string; shift: string; submittedAt: string; lateReason?: string | null;
   generalNotes?: string | null; nik?: string | null; supervisorName: string; items: Array<{
@@ -32,6 +34,10 @@ export default function P5M() {
   const [lateReason, setLateReason] = useState("");
   const [lateRequests, setLateRequests] = useState<LateRequest[]>([]);
   const [requestingLate, setRequestingLate] = useState(false);
+  const [correctionRequests, setCorrectionRequests] = useState<CorrectionRequest[]>([]);
+  const [correctionAssignments, setCorrectionAssignments] = useState<CorrectionAssignment[]>([]);
+  const [correctionReasons, setCorrectionReasons] = useState<Record<string, string>>({});
+  const [requestingCorrectionId, setRequestingCorrectionId] = useState("");
   const [notes, setNotes] = useState("");
   const [items, setItems] = useState<Record<string, ReportItem>>({});
   const [history, setHistory] = useState<HistoryReport[]>([]);
@@ -72,6 +78,7 @@ export default function P5M() {
     if (!isAuthenticated || !canReport) { setLoading(false); return; }
     void loadForDate(date);
     if (role === "supervisor") customFetch<LateRequest[]>("/api/ftw/late-requests/mine", { responseType: "json", credentials: "include" }).then(setLateRequests).catch(() => undefined);
+    if (role === "supervisor") { Promise.all([customFetch<CorrectionRequest[]>("/api/p5m/responsibility-corrections/mine", { responseType: "json", credentials: "include" }), customFetch<CorrectionAssignment[]>("/api/p5m/responsibility-corrections/assignments/mine", { responseType: "json", credentials: "include" })]).then(([requests, assignments]) => { setCorrectionRequests(requests); setCorrectionAssignments(assignments); }).catch(() => undefined); }
   }, [isAuthenticated, role, date, historyPage]);
 
   async function openScheduleList() {
@@ -156,6 +163,8 @@ export default function P5M() {
     } finally { setSubmitting(false); }
   }
 
+  async function requestResponsibilityCorrection(item: CorrectionAssignment) { const reason = (correctionReasons[item.p5mSubmissionId + ":" + item.shift] ?? "").trim(); if (!reason) { setError("Alasan koreksi penanggung jawab wajib diisi."); return; } setRequestingCorrectionId(item.p5mSubmissionId + ":" + item.shift); setError(""); try { const created = await customFetch<CorrectionRequest>("/api/p5m/responsibility-corrections", { method: "POST", body: JSON.stringify({ p5mSubmissionId: item.p5mSubmissionId, currentShift: item.shift, reason }), responseType: "json", credentials: "include" }); setCorrectionRequests(rows => [created, ...rows]); setFeedback({ title: "Permintaan koreksi dikirim", description: "Menunggu review HSE/Admin.", variant: "success" }); } catch (err) { setError(err instanceof Error ? err.message : "Gagal mengajukan koreksi penanggung jawab."); } finally { setRequestingCorrectionId(""); } }
+
   async function requestLatePermission() {
     if (!lateReason.trim()) { setError("Alasan keterlambatan wajib diisi."); return; }
     setRequestingLate(true); setError("");
@@ -223,6 +232,10 @@ export default function P5M() {
         <Button type="submit" className="h-11 w-full bg-blue-600 hover:bg-blue-700" disabled={submitting || Boolean(selectedShiftLock)}>{submitting?"Mengirim...":"Kirim Laporan P5M"}</Button>
       </form>
     </>}
+    {role === "supervisor" && <section className="space-y-3 rounded-xl border bg-card p-4">
+      <div><h2 className="font-semibold">Koreksi Penanggung Jawab P5M</h2><p className="text-xs text-muted-foreground">Pengawas dapat mengajukan koreksi dengan alasan. Perubahan hanya dilakukan HSE/Admin.</p></div>
+      {correctionAssignments.length === 0 ? <p className="text-sm text-muted-foreground">Belum ada penugasan approval FTW yang dapat diajukan koreksi.</p> : correctionAssignments.map(item => { const key = item.p5mSubmissionId + ":" + item.shift; const request = correctionRequests.find(row => row.p5mSubmissionId === item.p5mSubmissionId && row.currentShift === item.shift); return <article key={key} className="space-y-2 rounded-lg border p-3"><div className="flex flex-wrap justify-between gap-2"><b>{new Date(item.eventDate + "T00:00:00").toLocaleDateString("id-ID")} · {item.shift === "DAY" ? "Shift 1" : item.shift === "MOBILE" ? "Tim Mobile" : "Shift 2"}</b>{request && <span className="text-xs font-semibold text-amber-700">{request.status === "PENDING" ? "Menunggu HSE/Admin" : request.status === "APPROVED" ? "Disetujui" : "Ditolak"}</span>}</div>{request ? <><p className="text-sm">Alasan: {request.reason}</p>{request.reviewNote && <p className="text-xs text-muted-foreground">Catatan HSE/Admin: {request.reviewNote}</p>}</> : <><textarea className="min-h-16 w-full rounded-md border bg-background p-2 text-sm text-foreground" value={correctionReasons[key] ?? ""} onChange={e=>setCorrectionReasons(old=>({...old,[key]:e.target.value}))} placeholder="Alasan koreksi penanggung jawab..." maxLength={1000}/><Button size="sm" variant="outline" disabled={requestingCorrectionId===key} onClick={()=>void requestResponsibilityCorrection(item)}>{requestingCorrectionId===key?"Mengirim...":"Ajukan Koreksi"}</Button></>}</article>; })}
+    </section>}
     <section className="space-y-2"><div className="flex items-center justify-between"><h2 className="font-semibold">Riwayat Laporan Saya</h2><span className="text-xs text-muted-foreground">{historyTotal} laporan</span></div>
       <div className="overflow-x-auto rounded-lg border"><table className="w-full min-w-[680px] text-sm"><thead className="bg-muted/50"><tr>{["Tanggal & Shift","NIK Pengawas","Nama Pengawas","Sesuai","Tidak sesuai","Detail"].map(x=><th key={x} className="px-3 py-3 text-left">{x}</th>)}</tr></thead><tbody>{history.map(r=><tr key={r.id} className="border-t"><td className="px-3 py-3">{r.scheduleDate} · {r.shift==="DAY"?"Shift 1":r.shift==="NIGHT"?"Shift 2":"Tim Mobile"}</td><td className="px-3 py-3">{r.nik??"-"}</td><td className="px-3 py-3">{r.supervisorName}</td><td className="px-3 py-3 text-emerald-700">{r.compliantCount}</td><td className="px-3 py-3 text-red-600">{r.nonCompliantCount}</td><td className="px-3 py-3"><Button size="icon" variant="outline" aria-label="Lihat detail" onClick={()=>setSelectedHistory(r)}><Eye className="h-4 w-4"/></Button></td></tr>)}{!history.length&&<tr><td colSpan={6} className="px-3 py-6 text-center text-muted-foreground">Belum ada riwayat laporan untuk tanggal ini.</td></tr>}</tbody></table></div>
       {historyTotal > historyPageSize && <div className="flex items-center justify-between gap-3 text-sm"><span className="text-muted-foreground">Halaman {historyPage} dari {Math.ceil(historyTotal/historyPageSize)}</span><div className="flex gap-2"><Button variant="outline" size="sm" disabled={historyPage<=1 || loading} onClick={()=>setHistoryPage(p=>Math.max(1,p-1))}>Sebelumnya</Button><Button variant="outline" size="sm" disabled={historyPage>=Math.ceil(historyTotal/historyPageSize) || loading} onClick={()=>setHistoryPage(p=>p+1)}>Berikutnya</Button></div></div>}
