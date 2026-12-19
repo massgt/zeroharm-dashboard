@@ -44,7 +44,20 @@ export default function ReportDiscipline() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
+  const customRangeIncomplete = period === "CUSTOM" && (!from || !to);
+  const customRangeInvalid = period === "CUSTOM" && !!from && !!to && from > to;
+
   async function load() {
+    if (customRangeIncomplete) {
+      setError("Lengkapi tanggal awal dan tanggal akhir terlebih dahulu.");
+      setLoading(false);
+      return;
+    }
+    if (customRangeInvalid) {
+      setError("Tanggal akhir tidak boleh lebih awal dari tanggal mulai.");
+      setLoading(false);
+      return;
+    }
     setLoading(true); setError("");
     try {
       const params = new URLSearchParams({ period, shift });
@@ -54,7 +67,15 @@ export default function ReportDiscipline() {
     } catch (err) { setError(err instanceof Error ? err.message : "Gagal memuat monitoring kedisiplinan."); }
     finally { setLoading(false); }
   }
-  useEffect(() => { if (isAuthenticated && ["admin", "pjo", "supervisor"].includes(role)) void load(); }, [isAuthenticated, role, period, shift, from, to]);
+  useEffect(() => {
+    if (!isAuthenticated || !["admin", "pjo", "supervisor"].includes(role)) return;
+    if (customRangeIncomplete || customRangeInvalid) {
+      setLoading(false);
+      setError("");
+      return;
+    }
+    void load();
+  }, [isAuthenticated, role, period, shift, from, to]);
 
   if (!isAuthenticated || !["admin", "pjo", "supervisor"].includes(role)) return <div className="rounded-lg border p-6">Akses monitoring kedisiplinan tidak tersedia.</div>;
 
@@ -71,7 +92,8 @@ export default function ReportDiscipline() {
       <label className="text-sm">Periode<select className="mt-1 h-10 w-full rounded-md border bg-background px-3" value={period} onChange={e=>setPeriod(e.target.value)}><option value="DAILY">Harian</option><option value="WEEKLY">Mingguan</option><option value="MONTHLY">Bulanan</option><option value="ALL">Seluruh periode</option><option value="CUSTOM">Rentang tanggal</option></select></label>
       {period === "CUSTOM" && <><label className="text-sm">Dari tanggal<input type="date" className="mt-1 h-10 w-full rounded-md border bg-background px-3" value={from} onChange={e=>setFrom(e.target.value)}/></label><label className="text-sm">Sampai tanggal<input type="date" className="mt-1 h-10 w-full rounded-md border bg-background px-3" value={to} onChange={e=>setTo(e.target.value)}/></label></>}
       <label className="text-sm">Shift<select className="mt-1 h-10 w-full rounded-md border bg-background px-3" value={shift} onChange={e=>setShift(e.target.value)}><option value="ALL">Semua Shift</option><option value="DAY">Shift 1</option><option value="MOBILE">Tim Mobile</option><option value="NIGHT">Shift 2</option></select></label>
-      <div className="flex items-end"><Button className="w-full" onClick={()=>void load()} disabled={loading}><RefreshCw className="mr-2 h-4 w-4"/>Terapkan Filter</Button></div>
+      <div className="flex items-end"><Button className="w-full" onClick={()=>void load()} disabled={loading || customRangeIncomplete || customRangeInvalid}><RefreshCw className="mr-2 h-4 w-4"/>Terapkan Filter</Button></div>
+      {period === "CUSTOM" && <p className="text-xs text-muted-foreground sm:col-span-4">{customRangeInvalid ? "Tanggal akhir tidak boleh lebih awal dari tanggal mulai." : customRangeIncomplete ? "Pilih tanggal awal dan tanggal akhir untuk menerapkan filter." : "Rentang tanggal siap diterapkan."}</p>}
     </section>
 
     {error && <p className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">{error}</p>}
