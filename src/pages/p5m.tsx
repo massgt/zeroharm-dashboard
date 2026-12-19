@@ -12,7 +12,6 @@ type ShiftLock = { shift: string; nik?: string | null; supervisorName: string; s
 type ScheduleDetail = Schedule & { items: ScheduleItem[]; shiftLocks?: ShiftLock[] };
 type ReportItem = { scheduleItemId: string; isCompliant: boolean; actualTitle: string; notes: string };
 type HistoryResponse = { data: HistoryReport[]; total: number; page: number; pageSize: number; totalPages: number };
-type LateRequest = { id: string; reportType: "FTW" | "P5M"; eventDate: string; shift: "DAY" | "NIGHT" | "MOBILE"; reason: string; status: "PENDING" | "APPROVED" | "REJECTED"; reviewNote?: string | null };
 type CorrectionRequest = { id: string; p5mSubmissionId: string; currentShift: "DAY" | "NIGHT" | "MOBILE"; reason: string; status: "PENDING" | "APPROVED" | "REJECTED"; reviewNote?: string | null };
 type CorrectionAssignment = { p5mSubmissionId: string; eventDate: string; shift: "DAY" | "NIGHT" | "MOBILE"; supervisorUserId: string };
 type HistoryReport = {
@@ -32,8 +31,6 @@ export default function P5M() {
   const [includeMobileCoverage, setIncludeMobileCoverage] = useState(false);
   const [conflictLock, setConflictLock] = useState<ShiftLock | null>(null);
   const [lateReason, setLateReason] = useState("");
-  const [lateRequests, setLateRequests] = useState<LateRequest[]>([]);
-  const [requestingLate, setRequestingLate] = useState(false);
   const [correctionRequests, setCorrectionRequests] = useState<CorrectionRequest[]>([]);
   const [correctionAssignments, setCorrectionAssignments] = useState<CorrectionAssignment[]>([]);
   const [correctionReasons, setCorrectionReasons] = useState<Record<string, string>>({});
@@ -77,7 +74,6 @@ export default function P5M() {
   useEffect(() => {
     if (!isAuthenticated || !canReport) { setLoading(false); return; }
     void loadForDate(date);
-    if (role === "supervisor") customFetch<LateRequest[]>("/api/ftw/late-requests/mine", { responseType: "json", credentials: "include" }).then(setLateRequests).catch(() => undefined);
     if (role === "supervisor") { Promise.all([customFetch<CorrectionRequest[]>("/api/p5m/responsibility-corrections/mine", { responseType: "json", credentials: "include" }), customFetch<CorrectionAssignment[]>("/api/p5m/responsibility-corrections/assignments/mine", { responseType: "json", credentials: "include" })]).then(([requests, assignments]) => { setCorrectionRequests(requests); setCorrectionAssignments(assignments); }).catch(() => undefined); }
   }, [isAuthenticated, role, date, historyPage]);
 
@@ -107,7 +103,6 @@ export default function P5M() {
   const scheduleListYears = [...new Set(scheduleList.map(row => row.scheduleDate.slice(0, 4)))].sort();
 
   const isPastEntry = date < localToday();
-  const selectedLateRequest = lateRequests.find(item => item.reportType === "P5M" && item.eventDate === date && item.shift === shift);
   const isLateSubmission = (() => {
     if (isPastEntry) return true;
     if (date > localToday()) return false;
@@ -122,15 +117,7 @@ export default function P5M() {
     if (!detail) return;
     setValidationAttempted(true);
 
-    const missingLateReason = isPastEntry && !lateReason.trim();
-    if (isLateSubmission && role === "supervisor" && selectedLateRequest?.status !== "APPROVED") {
-      const message = selectedLateRequest?.status === "PENDING" ? "Pengajuan izin P5M masih menunggu persetujuan HSE/Admin." : selectedLateRequest?.status === "REJECTED" ? "Pengajuan izin P5M ditolak. Hubungi HSE/Admin untuk tindak lanjut." : "Batas H+2 WITA telah lewat. Ajukan izin keterlambatan kepada HSE/Admin terlebih dahulu.";
-      setError(message); setFeedback({ title: "Izin keterlambatan diperlukan", description: message, variant: "warning" }); return;
-    }
-    if (isLateSubmission && role !== "supervisor") {
-      const message = "Pelaporan P5M setelah H+2 hanya dapat dilakukan Pengawas dengan izin HSE/Admin.";
-      setError(message); setFeedback({ title: "Izin keterlambatan diperlukan", description: message, variant: "warning" }); return;
-    }
+    const missingLateReason = isLateSubmission && !lateReason.trim();
     const missingActualTitle = detail.items.some(item =>
       items[item.id]?.isCompliant === false && !items[item.id]?.actualTitle?.trim()
     );
@@ -149,7 +136,7 @@ export default function P5M() {
     try {
       await customFetch("/api/p5m/submissions", {
         method: "POST",
-        body: JSON.stringify({ scheduleId: detail.id, shift, approvalCoverage: shift === "DAY" && includeMobileCoverage ? ["DAY", "MOBILE"] : [shift], lateReason, ...(isLateSubmission && selectedLateRequest?.status === "APPROVED" ? { lateRequestId: selectedLateRequest.id } : {}), notes, items: detail.items.map(item => items[item.id]) }),
+        body: JSON.stringify({ scheduleId: detail.id, shift, approvalCoverage: shift === "DAY" && includeMobileCoverage ? ["DAY", "MOBILE"] : [shift], lateReason: isLateSubmission ? lateReason.trim() : "", notes, items: detail.items.map(item => items[item.id]) }),
         responseType: "json", credentials: "include",
       });
       setFeedback({ title: "Laporan P5M berhasil dikirim", description: "Laporan sudah tersimpan dan tercatat pada riwayat.", variant: "success" });
@@ -164,17 +151,6 @@ export default function P5M() {
   }
 
   async function requestResponsibilityCorrection(item: CorrectionAssignment) { const reason = (correctionReasons[item.p5mSubmissionId + ":" + item.shift] ?? "").trim(); if (!reason) { setError("Alasan koreksi penanggung jawab wajib diisi."); return; } setRequestingCorrectionId(item.p5mSubmissionId + ":" + item.shift); setError(""); try { const created = await customFetch<CorrectionRequest>("/api/p5m/responsibility-corrections", { method: "POST", body: JSON.stringify({ p5mSubmissionId: item.p5mSubmissionId, currentShift: item.shift, reason }), responseType: "json", credentials: "include" }); setCorrectionRequests(rows => [created, ...rows]); setFeedback({ title: "Permintaan koreksi dikirim", description: "Menunggu review HSE/Admin.", variant: "success" }); } catch (err) { setError(err instanceof Error ? err.message : "Gagal mengajukan koreksi penanggung jawab."); } finally { setRequestingCorrectionId(""); } }
-
-  async function requestLatePermission() {
-    if (!lateReason.trim()) { setError("Alasan keterlambatan wajib diisi."); return; }
-    setRequestingLate(true); setError("");
-    try {
-      const created = await customFetch<LateRequest>("/api/ftw/late-requests", { method: "POST", body: JSON.stringify({ reportType: "P5M", eventDate: date, shift, reason: lateReason.trim() }), responseType: "json", credentials: "include" });
-      setLateRequests(current => [created, ...current.filter(item => item.id !== created.id)]);
-      setFeedback({ title: "Pengajuan izin dikirim", description: "Menunggu persetujuan HSE/Admin.", variant: "success" });
-    } catch (err) { setError(err instanceof Error ? err.message : "Gagal mengajukan izin keterlambatan."); }
-    finally { setRequestingLate(false); }
-  }
 
   const selectedShiftLock = detail?.shiftLocks?.find(lock => lock.shift === shift) ?? null;
 
@@ -223,9 +199,9 @@ export default function P5M() {
           <Input placeholder="Keterangan (opsional)" value={items[item.id]?.notes??""} onChange={e=>setItems(old=>({...old,[item.id]:{...old[item.id],notes:e.target.value}}))}/>
         </section>)}
         <>
-        {isLateSubmission && <section className="space-y-3 rounded-xl border border-amber-200 bg-amber-50/70 p-4"><div><h3 className="font-semibold text-amber-950">Batas pengisian H+2 telah lewat</h3><p className="mt-1 text-sm text-amber-900">Pengawas memerlukan izin HSE/Admin untuk mengirim P5M terlambat.</p></div>{selectedLateRequest ? <div className="rounded-lg border border-amber-200 bg-white p-3 text-sm"><p>Status pengajuan: <b>{selectedLateRequest.status === "PENDING" ? "Menunggu persetujuan" : selectedLateRequest.status === "APPROVED" ? "Disetujui" : "Ditolak"}</b></p><p className="mt-1">Alasan: {selectedLateRequest.reason}</p>{selectedLateRequest.reviewNote && <p className="mt-1">Catatan HSE/Admin: {selectedLateRequest.reviewNote}</p>}</div> : role === "supervisor" ? <><label className="block space-y-1 text-sm font-medium text-amber-950">Alasan keterlambatan<textarea className="min-h-20 w-full rounded-md border border-amber-200 bg-white p-3 text-sm text-slate-900" value={lateReason} onChange={e=>setLateReason(e.target.value)} placeholder="Jelaskan alasan keterlambatan..." maxLength={1000}/></label><Button type="button" variant="outline" className="w-full border-amber-300 bg-white" onClick={requestLatePermission} disabled={requestingLate}>{requestingLate ? "Mengirim pengajuan..." : "Ajukan Izin Keterlambatan"}</Button></> : <p className="text-sm text-amber-900">Akun ini tidak dapat mengajukan izin keterlambatan P5M.</p>}</section>}
+        {isLateSubmission && <section className="space-y-3 rounded-xl border border-amber-200 bg-amber-50/70 p-4"><div><h3 className="font-semibold text-amber-950">Batas pengisian H+2 jam telah lewat</h3><p className="mt-1 text-sm text-amber-900">Isi alasan keterlambatan untuk melanjutkan pengiriman P5M.</p></div><label className="block space-y-1 text-sm font-medium text-amber-950">Alasan keterlambatan<textarea className="min-h-20 w-full rounded-md border border-amber-200 bg-white p-3 text-sm text-slate-900" value={lateReason} onChange={e=>setLateReason(e.target.value)} placeholder="Jelaskan alasan keterlambatan..." maxLength={1000} required/></label></section>}
         {role === "supervisor" && shift === "DAY" && <section className="rounded-xl border border-blue-200 bg-blue-50/70 p-3 sm:p-4"><label className="flex cursor-pointer items-start gap-3 text-sm"><input type="checkbox" className="mt-1 h-4 w-4" checked={includeMobileCoverage} onChange={e => setIncludeMobileCoverage(e.target.checked)} /><span><b>Cakup approval FTW Tim Mobile</b><span className="mt-1 block text-xs text-muted-foreground">Jika dipilih, Anda menjadi pengawas approval FTW untuk Shift 1 dan Tim Mobile pada tanggal ini. Jika tidak dipilih, hanya Shift 1.</span></span></label></section>}
-        <section className="space-y-3 rounded-xl border border-slate-200 bg-slate-50/80 p-3 shadow-sm sm:rounded-2xl sm:p-5"><div className="space-y-1"><label className="text-sm font-medium">Alasan Keterlambatan {isPastEntry && <span className="text-rose-700">· Wajib diisi</span>}</label><Input value={lateReason} onChange={e=>setLateReason(e.target.value)} placeholder={isPastEntry ? "Jelaskan alasan keterlambatan pengisian" : "Alasan keterlambatan (otomatis wajib untuk tanggal sebelumnya)"} className={validationAttempted && isPastEntry && !lateReason.trim() ? "border-rose-500 ring-1 ring-rose-500 focus-visible:ring-rose-500" : ""}/>{validationAttempted && isPastEntry && !lateReason.trim() && <p className="text-xs font-medium text-rose-700">Alasan keterlambatan wajib diisi untuk tanggal sebelumnya.</p>}</div><div className="space-y-1"><label className="text-sm font-medium">Catatan Umum <span className="text-muted-foreground">(Opsional)</span></label><Input value={notes} onChange={e=>setNotes(e.target.value)} placeholder="Catatan umum (opsional)"/></div></section>
+        <section className="space-y-3 rounded-xl border border-slate-200 bg-slate-50/80 p-3 shadow-sm sm:rounded-2xl sm:p-5"><div className="space-y-1"><label className="text-sm font-medium">Catatan Umum <span className="text-muted-foreground">(Opsional)</span></label><Input value={notes} onChange={e=>setNotes(e.target.value)} placeholder="Catatan umum (opsional)"/></div></section>
         </>
         {error&&<p role="alert" className="text-sm text-destructive">{error}</p>}
         {selectedShiftLock && <div role="alert" className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950 dark:border-amber-900 dark:bg-amber-950/30 dark:text-amber-100"><b>Laporan untuk tanggal dan shift ini sudah dibuat.</b><p className="mt-1">{selectedShiftLock.supervisorName} · NIK {selectedShiftLock.nik ?? "-"} · {new Date(selectedShiftLock.submittedAt).toLocaleString("id-ID")}</p><p className="mt-1">Tema: {selectedShiftLock.actualTitle || "Tema aktual belum tersedia"}</p></div>}
