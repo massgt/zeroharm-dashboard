@@ -15,6 +15,9 @@ type Schedule = {
   items?: Array<{ id: string; sequenceNo: number; activityTitle: string; activityDetail?: string | null; location?: string | null }>;
 };
 type PlanRow = { scheduleDate: string; title: string; notes: string; activityTitle: string };
+type CorrectionRequest = { id: string; p5mSubmissionId: string; currentSupervisorUserId: string; currentShift: "DAY" | "NIGHT" | "MOBILE"; reason: string; createdAt: string; requesterNik?: string | null; requesterName?: string | null; eventDate: string; p5mShift: string };
+type SupervisorOption = { id: string; nik?: string | null; name?: string | null };
+type CorrectionPayload = { requests: CorrectionRequest[]; supervisors: SupervisorOption[] };
 
 const blank = { scheduleDate: "", title: "Jadwal P5M", notes: "", activityTitle: "" };
 
@@ -29,6 +32,10 @@ export default function P5MManagement() {
   const [importing, setImporting] = useState(false);
   const [importProgress, setImportProgress] = useState({ processed: 0, total: 0, created: 0, updated: 0, skipped: 0, phase: "" });
   const [error, setError] = useState("");
+  const [corrections, setCorrections] = useState<CorrectionRequest[]>([]);
+  const [supervisorOptions, setSupervisorOptions] = useState<SupervisorOption[]>([]);
+  const [correctionTargets, setCorrectionTargets] = useState<Record<string, { supervisorId: string; shift: string; note: string }>>({});
+  const [reviewingCorrectionId, setReviewingCorrectionId] = useState("");
   const [schedulePage, setSchedulePage] = useState(1);
   const [scheduleMonth, setScheduleMonth] = useState(String(new Date().getMonth() + 1).padStart(2, "0"));
   const [scheduleYear, setScheduleYear] = useState(String(new Date().getFullYear()));
@@ -39,6 +46,8 @@ export default function P5MManagement() {
     setSchedules([...data].sort((a, b) => a.scheduleDate.localeCompare(b.scheduleDate)));
   }
   useEffect(() => { load().catch(e => setError(e instanceof Error ? e.message : "Gagal memuat jadwal P5M.")).finally(() => setLoading(false)); }, []);
+  useEffect(() => { let active = true; customFetch<CorrectionPayload>("/api/p5m/responsibility-corrections", { responseType: "json", credentials: "include" }).then(data => { if (active) { setCorrections(data.requests); setSupervisorOptions(data.supervisors); } }).catch(err => { if (active) setError(err instanceof Error ? err.message : "Gagal memuat permintaan koreksi penanggung jawab."); }); return () => { active = false; }; }, []);
+  async function reviewCorrection(item: CorrectionRequest, decision: "APPROVED" | "REJECTED") { const target = correctionTargets[item.id] ?? { supervisorId: item.currentSupervisorUserId, shift: item.currentShift, note: "" }; if (decision === "REJECTED" && !target.note.trim()) { setError("Alasan penolakan koreksi wajib diisi."); return; } setReviewingCorrectionId(item.id); setError(""); try { await customFetch("/api/p5m/responsibility-corrections/" + item.id + "/review", { method: "PATCH", responseType: "json", credentials: "include", body: JSON.stringify({ decision, newSupervisorUserId: target.supervisorId, newShift: target.shift, reviewNote: target.note.trim() }) }); setCorrections(rows => rows.filter(row => row.id !== item.id)); toast({ title: decision === "APPROVED" ? "Koreksi penanggung jawab diterapkan" : "Permintaan koreksi ditolak" }); } catch (err) { setError(err instanceof Error ? err.message : "Gagal memproses koreksi penanggung jawab."); } finally { setReviewingCorrectionId(""); } }
 
   function resetForm() { setForm(blank); setEditingId(""); setError(""); }
   const filteredSchedules = schedules.filter(row => row.scheduleDate.slice(5, 7) === scheduleMonth && row.scheduleDate.slice(0, 4) === scheduleYear);
@@ -268,6 +277,22 @@ export default function P5MManagement() {
       <p className="text-xs text-muted-foreground">Tanggal yang belum memiliki laporan dapat ditambahkan atau diperbarui. Jadwal yang sudah memiliki laporan akan dilewati agar riwayat tidak berubah.</p>
     </section>
 
+    <section className="space-y-4 rounded-lg border bg-card p-4">
+      <div><h2 className="font-semibold">Koreksi Penanggung Jawab P5M</h2><p className="text-xs text-muted-foreground">Hanya HSE/Admin yang dapat mengubah penanggung jawab atau shift/tim. Perubahan tercatat dalam audit trail.</p></div>
+      {corrections.length === 0 ? <p className="text-sm text-muted-foreground">Tidak ada permintaan koreksi yang menunggu.</p> : corrections.map(item => {
+        const target = correctionTargets[item.id] ?? { supervisorId: item.currentSupervisorUserId, shift: item.currentShift, note: "" };
+        return <article key={item.id} className="space-y-3 rounded-lg border p-3">
+          <div className="flex flex-wrap justify-between gap-2"><div><p className="font-semibold">{item.requesterName ?? "Nama tidak ditemukan"} · {item.requesterNik ?? "—"}</p><p className="text-xs text-muted-foreground">{new Date(item.eventDate + "T00:00:00").toLocaleDateString("id-ID")} · {item.currentShift === "DAY" ? "Shift 1" : item.currentShift === "MOBILE" ? "Tim Mobile" : "Shift 2"}</p></div><span className="rounded-full bg-amber-100 px-2 py-1 text-xs font-semibold text-amber-800">Menunggu review</span></div>
+          <p className="text-sm"><b>Alasan pengajuan:</b> {item.reason}</p>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <label className="space-y-1 text-xs font-medium text-muted-foreground">Pengawas penanggung jawab baru<select className="h-10 w-full rounded-md border bg-background px-3 text-sm text-foreground" value={target.supervisorId} onChange={e=>setCorrectionTargets(old=>({...old,[item.id]:{...target,supervisorId:e.target.value}}))}>{supervisorOptions.map(option=><option key={option.id} value={option.id}>{option.name ?? "Nama tidak tersedia"} · {option.nik ?? "—"}</option>)}</select></label>
+            <label className="space-y-1 text-xs font-medium text-muted-foreground">Shift / Tim<select className="h-10 w-full rounded-md border bg-background px-3 text-sm text-foreground" value={target.shift} onChange={e=>setCorrectionTargets(old=>({...old,[item.id]:{...target,shift:e.target.value}}))}><option value="DAY">Shift 1</option><option value="MOBILE">Tim Mobile</option><option value="NIGHT">Shift 2</option></select></label>
+          </div>
+          <label className="block space-y-1 text-xs font-medium text-muted-foreground">Catatan review / alasan penolakan<textarea className="min-h-16 w-full rounded-md border bg-background p-2 text-sm text-foreground" value={target.note} onChange={e=>setCorrectionTargets(old=>({...old,[item.id]:{...target,note:e.target.value}}))} placeholder="Wajib diisi jika menolak; opsional jika menyetujui"/></label>
+          <div className="flex justify-end gap-2"><Button size="sm" variant="outline" disabled={reviewingCorrectionId===item.id} onClick={()=>void reviewCorrection(item,"REJECTED")}>Tolak</Button><Button size="sm" disabled={reviewingCorrectionId===item.id} onClick={()=>void reviewCorrection(item,"APPROVED")}>{reviewingCorrectionId===item.id?"Memproses...":"Terapkan Koreksi"}</Button></div>
+        </article>;
+      })}
+    </section>
     <section className="rounded-lg border bg-card p-4 space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="font-semibold">{editingId ? "Ubah Jadwal P5M" : "Tambah Jadwal P5M"}</h2>
