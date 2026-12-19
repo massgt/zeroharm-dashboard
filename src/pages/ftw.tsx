@@ -12,6 +12,7 @@ type Question = { id: string; sequenceNo: number; questionText: string; answerTy
 type Questionnaire = { id: string; title: string; description?: string | null; category: string; questions: Question[] };
 type Answer = { answerBoolean?: boolean; answerText?: string; answerNumber?: number; selectedOptionIds?: string[]; note?: string };
 type Submission = { id: string; nik: string; eventDate: string; shift: "DAY" | "NIGHT" | "MOBILE"; category: string; submittedAt: string; totalScore: number; fatigueStatus: string; answers: Answer[] };
+type LateRequest = { id: string; reportType: "FTW" | "P5M"; eventDate: string; shift: "DAY" | "NIGHT" | "MOBILE"; reason: string; status: "PENDING" | "APPROVED" | "REJECTED"; reviewNote?: string | null };
 const localTodayWita = () => {
   const parts = new Intl.DateTimeFormat("en-CA", {
     timeZone: "Asia/Makassar", year: "numeric", month: "2-digit", day: "2-digit",
@@ -45,6 +46,9 @@ export default function FTW() {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
   const [history, setHistory] = useState<Submission[]>([]);
+  const [lateRequests, setLateRequests] = useState<LateRequest[]>([]);
+  const [lateReason, setLateReason] = useState("");
+  const [requestingLate, setRequestingLate] = useState(false);
   const [submittedSummary, setSubmittedSummary] = useState<Submission | null>(null);
   const canUseFtw = ["admin", "pjo", "supervisor", "worker"].includes(role);
   const canMonitor = ["admin", "pjo", "supervisor"].includes(role);
@@ -65,9 +69,10 @@ export default function FTW() {
     Promise.all([
       customFetch<Questionnaire>("/api/ftw/questionnaire", { responseType: "json", credentials: "include" }),
       customFetch<Submission[]>("/api/ftw/history", { responseType: "json", credentials: "include" }),
+      customFetch<LateRequest[]>("/api/ftw/late-requests/mine", { responseType: "json", credentials: "include" }),
     ])
-      .then(([data, submissions]) => {
-        if (active) { setForm(data); setHistory(submissions); }
+      .then(([data, submissions, requests]) => {
+        if (active) { setForm(data); setHistory(submissions); setLateRequests(requests); }
       })
       .catch(err => { if (active) setError(err instanceof Error ? err.message : "Gagal memuat data FTW."); })
       .finally(() => { if (active) setLoading(false); });
@@ -77,6 +82,16 @@ export default function FTW() {
   const todayWita = localTodayWita();
   const isFutureEventDate = eventDate > todayWita;
   const alreadySubmitted = history.find(item => item.nik === nik && item.eventDate === eventDate && item.shift === shift);
+  const selectedLateRequest = lateRequests.find(item => item.reportType === "FTW" && item.eventDate === eventDate && item.shift === shift);
+  const isLateSubmission = (() => {
+    if (eventDate < todayWita) return true;
+    if (eventDate > todayWita) return false;
+    const parts = new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Makassar", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).formatToParts(new Date());
+    const hour = Number(parts.find(part => part.type === "hour")?.value ?? 0);
+    const minute = Number(parts.find(part => part.type === "minute")?.value ?? 0);
+    const deadline = shift === "NIGHT" ? 21 * 60 : 9 * 60;
+    return hour * 60 + minute > deadline;
+  })();
   const requiredCount = form?.questions.filter(q => q.isRequired).length ?? 0;
   const answeredCount = useMemo(() => form?.questions.filter(q => q.isRequired).filter(q => {
     const a = answers[q.id];
@@ -86,6 +101,17 @@ export default function FTW() {
     if (q.answerType === "NUMBER") return typeof a.answerNumber === "number";
     return Boolean(a.selectedOptionIds?.length);
   }).length ?? 0, [form, answers]);
+
+  async function requestLatePermission() {
+    if (!lateReason.trim()) { setError("Alasan keterlambatan wajib diisi."); return; }
+    setRequestingLate(true); setError("");
+    try {
+      const created = await customFetch<LateRequest>("/api/ftw/late-requests", { method: "POST", body: JSON.stringify({ reportType: "FTW", eventDate, shift, reason: lateReason.trim() }), responseType: "json", credentials: "include" });
+      setLateRequests(current => [created, ...current.filter(item => item.id !== created.id)]);
+      toast({ title: "Pengajuan izin dikirim", description: "Menunggu persetujuan HSE/Admin." });
+    } catch (err) { setError(err instanceof Error ? err.message : "Gagal mengajukan izin keterlambatan."); }
+    finally { setRequestingLate(false); }
+  }
 
   function setAnswer(question: Question, answer: Answer) {
     setAnswers(current => ({ ...current, [question.id]: answer }));
@@ -100,6 +126,10 @@ export default function FTW() {
       toast({ title: "Shift belum dimulai", description: message, variant: "destructive" });
       return;
     }
+    if (isLateSubmission && selectedLateRequest?.status !== "APPROVED") {
+      const message = selectedLateRequest?.status === "PENDING" ? "Pengajuan izin keterlambatan masih menunggu persetujuan HSE/Admin." : selectedLateRequest?.status === "REJECTED" ? "Pengajuan izin keterlambatan ditolak. Hubungi HSE/Admin untuk tindak lanjut." : "Batas H+2 WITA telah lewat. Ajukan izin keterlambatan kepada HSE/Admin terlebih dahulu.";
+      setError(message); toast({ title: "Izin keterlambatan diperlukan", description: message, variant: "destructive" }); return;
+    }
     setError(""); setSubmitting(true);
     try {
       const payload = form.questions.filter(q => {
@@ -112,7 +142,7 @@ export default function FTW() {
         return Boolean(answer.selectedOptionIds?.length);
       }).map(q => ({ questionId: q.id, ...(answers[q.id] ?? {}) }));
       await customFetch("/api/ftw/submissions", {
-        method: "POST", body: JSON.stringify({ eventDate, shift, answers: payload }),
+        method: "POST", body: JSON.stringify({ eventDate, shift, answers: payload, ...(isLateSubmission && selectedLateRequest?.status === "APPROVED" ? { lateRequestId: selectedLateRequest.id } : {}) }),
         responseType: "json", credentials: "include",
       });
       toast({ title: "FTW berhasil dikirim", description: "Jawaban berhasil disimpan." });
@@ -163,7 +193,8 @@ export default function FTW() {
               {q.options.some(option => answers[q.id]?.selectedOptionIds?.includes(option.id) && (option.requiresNote || option.score > 0)) && <div className="space-y-1 rounded-lg border border-rose-200 bg-rose-50 p-3"><label className="text-xs font-semibold text-rose-800">Jelaskan alasan jawaban yang dipilih (wajib)</label><textarea className="min-h-20 w-full rounded-md border border-rose-200 bg-white p-3 text-sm" value={answers[q.id]?.note ?? ""} onChange={e=>setAnswer(q,{...answers[q.id],note:e.target.value})} placeholder="Tuliskan alasan atau kondisi yang dialami..." required /></div>}
             </section>
           ))}
-          {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+          {isLateSubmission && <section className="space-y-3 rounded-xl border border-amber-200 bg-amber-50/70 p-4"><div><h3 className="font-semibold text-amber-950">Batas pengisian H+2 telah lewat</h3><p className="mt-1 text-sm text-amber-900">Pengisian FTW memerlukan izin HSE/Admin. Pengajuan harus sesuai tanggal dan shift yang dipilih.</p></div>{selectedLateRequest ? <div className="rounded-lg border border-amber-200 bg-white p-3 text-sm"><p>Status pengajuan: <b>{selectedLateRequest.status === "PENDING" ? "Menunggu persetujuan" : selectedLateRequest.status === "APPROVED" ? "Disetujui" : "Ditolak"}</b></p><p className="mt-1">Alasan: {selectedLateRequest.reason}</p>{selectedLateRequest.reviewNote && <p className="mt-1">Catatan HSE/Admin: {selectedLateRequest.reviewNote}</p>}</div> : <><label className="block space-y-1 text-sm font-medium text-amber-950">Alasan keterlambatan<textarea className="min-h-20 w-full rounded-md border border-amber-200 bg-white p-3 text-sm text-slate-900" value={lateReason} onChange={e=>setLateReason(e.target.value)} placeholder="Jelaskan alasan keterlambatan..." maxLength={1000}/></label><Button type="button" variant="outline" className="w-full border-amber-300 bg-white" onClick={requestLatePermission} disabled={requestingLate}>{requestingLate ? "Mengirim pengajuan..." : "Ajukan Izin Keterlambatan"}</Button></>}</section>}
+      {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
           <Button type="submit" disabled={submitting || answeredCount !== requiredCount} className="w-full">{submitting ? "Mengirim..." : "Kirim FTW"}</Button>
         </form>
       )}
