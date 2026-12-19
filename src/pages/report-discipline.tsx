@@ -1,0 +1,103 @@
+import { useEffect, useState } from "react";
+import { customFetch } from "@/api-client/custom-fetch";
+import { useAuth } from "@/auth/auth-context";
+import { Button } from "@/components/ui/button";
+import { DataLoading } from "@/components/data-loading";
+import { AlertTriangle, CalendarClock, ClipboardCheck, FileSpreadsheet, RefreshCw } from "lucide-react";
+
+type Metric = { submitted: number; onTime: number; late: number; percent: number };
+type DisciplineData = {
+  period: string; from: string | null; to: string | null; scope: string; note: string;
+  metrics: {
+    ftw: Metric; p5m: Metric;
+    approval: { decided: number; onTime: number; late: number; percent: number; overduePending: number; queued: number };
+    rejected: number; pending: number;
+  };
+  ftw: Array<{ id: string; nik: string; name: string | null; eventDate: string; shiftLabel: string; submittedAt: string; submitStatus: string; approvalStatus: string; approvedAt: string | null; approvalTimeliness: string | null }>;
+  p5m: Array<{ id: string; nik: string | null; name: string | null; scheduleDate: string; shiftLabel: string; submittedAt: string; submitStatus: string; lateReason: string | null }>;
+  overduePending: Array<{ id: string; nik: string; name: string | null; eventDate: string; shiftLabel: string; submittedAt: string }>;
+  queued: Array<{ id: string; nik: string; name: string | null; eventDate: string; shiftLabel: string }>;
+  lateRequests: Array<{ id: string; reportType: string; eventDate: string; shiftLabel: string; reason: string; status: string; reviewNote: string | null; createdAt: string }>;
+};
+
+const dateLabel = (value: string) => new Date(value).toLocaleString("id-ID", { timeZone: "Asia/Makassar", dateStyle: "medium", timeStyle: "short" });
+const dayLabel = (value: string) => new Date(value + "T00:00:00").toLocaleDateString("id-ID", { dateStyle: "medium" });
+const statusText = (value: string) => value === "TEPAT_WAKTU" ? "Tepat waktu" : value === "TERLAMBAT" ? "Terlambat" : value;
+
+function MetricCard({ title, metric }: { title: string; metric: Metric }) {
+  return <article className="rounded-xl border bg-card p-4 shadow-sm">
+    <p className="text-sm font-medium text-muted-foreground">{title}</p>
+    <p className="mt-2 text-3xl font-bold">{metric.percent}%</p>
+    <p className="mt-1 text-xs text-muted-foreground">{metric.onTime} tepat waktu dari {metric.submitted} laporan · {metric.late} terlambat</p>
+    <div className="mt-3 h-2 overflow-hidden rounded-full bg-muted"><div className="h-full rounded-full bg-emerald-500" style={{ width: metric.percent + "%" }}/></div>
+  </article>;
+}
+
+export default function ReportDiscipline() {
+  const { role, isAuthenticated } = useAuth();
+  const [period, setPeriod] = useState("MONTHLY");
+  const [from, setFrom] = useState("");
+  const [to, setTo] = useState("");
+  const [shift, setShift] = useState("ALL");
+  const [data, setData] = useState<DisciplineData | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+
+  async function load() {
+    setLoading(true); setError("");
+    try {
+      const params = new URLSearchParams({ period, shift });
+      if (period === "CUSTOM") { params.set("from", from); params.set("to", to); }
+      const result = await customFetch<DisciplineData>("/api/report-discipline?" + params.toString(), { responseType: "json", credentials: "include" });
+      setData(result);
+    } catch (err) { setError(err instanceof Error ? err.message : "Gagal memuat monitoring kedisiplinan."); }
+    finally { setLoading(false); }
+  }
+  useEffect(() => { if (isAuthenticated && ["admin", "pjo", "supervisor"].includes(role)) void load(); }, [isAuthenticated, role, period, shift, from, to]);
+
+  if (!isAuthenticated || !["admin", "pjo", "supervisor"].includes(role)) return <div className="rounded-lg border p-6">Akses monitoring kedisiplinan tidak tersedia.</div>;
+
+  const metricApproval: Metric = data ? { submitted: data.metrics.approval.decided, onTime: data.metrics.approval.onTime, late: data.metrics.approval.late, percent: data.metrics.approval.percent } : { submitted: 0, onTime: 0, late: 0, percent: 0 };
+  return <main className="mx-auto w-full max-w-7xl space-y-5 pb-8">
+    <header className="rounded-2xl bg-gradient-to-br from-slate-800 via-slate-900 to-blue-950 p-5 text-white shadow-lg sm:p-7">
+      <div className="flex items-center gap-2 text-xs font-semibold tracking-wider text-blue-200"><CalendarClock className="h-4 w-4"/> ZERO HARM 2.0 · REPORTING DISCIPLINE</div>
+      <h1 className="mt-2 text-2xl font-extrabold sm:text-3xl">Monitoring Kedisiplinan Pelaporan</h1>
+      <p className="mt-2 max-w-3xl text-sm text-slate-300">Ketepatan waktu submit FTW, submit P5M, dan approval FTW berdasarkan batas H+2 dari awal shift.</p>
+      {data && <p className="mt-3 text-xs text-slate-300">{data.scope === "SUPERVISOR" ? "Cakupan: penugasan approval FTW dan laporan P5M Anda." : "Cakupan: seluruh site."}</p>}
+    </header>
+
+    <section className="grid gap-3 rounded-xl border bg-card p-4 sm:grid-cols-4">
+      <label className="text-sm">Periode<select className="mt-1 h-10 w-full rounded-md border bg-background px-3" value={period} onChange={e=>setPeriod(e.target.value)}><option value="DAILY">Harian</option><option value="WEEKLY">Mingguan</option><option value="MONTHLY">Bulanan</option><option value="ALL">Seluruh periode</option><option value="CUSTOM">Rentang tanggal</option></select></label>
+      {period === "CUSTOM" && <><label className="text-sm">Dari tanggal<input type="date" className="mt-1 h-10 w-full rounded-md border bg-background px-3" value={from} onChange={e=>setFrom(e.target.value)}/></label><label className="text-sm">Sampai tanggal<input type="date" className="mt-1 h-10 w-full rounded-md border bg-background px-3" value={to} onChange={e=>setTo(e.target.value)}/></label></>}
+      <label className="text-sm">Shift<select className="mt-1 h-10 w-full rounded-md border bg-background px-3" value={shift} onChange={e=>setShift(e.target.value)}><option value="ALL">Semua Shift</option><option value="DAY">Shift 1</option><option value="MOBILE">Tim Mobile</option><option value="NIGHT">Shift 2</option></select></label>
+      <div className="flex items-end"><Button className="w-full" onClick={()=>void load()} disabled={loading}><RefreshCw className="mr-2 h-4 w-4"/>Terapkan Filter</Button></div>
+    </section>
+
+    {error && <p className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">{error}</p>}
+    {loading ? <DataLoading variant="panel" title="Memuat kedisiplinan pelaporan" description="Menghitung ketepatan waktu laporan pada periode terpilih."/> : data && <>
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+        <MetricCard title="Ketepatan Submit FTW" metric={data.metrics.ftw}/>
+        <MetricCard title="Ketepatan Submit P5M" metric={data.metrics.p5m}/>
+        <MetricCard title="Ketepatan Approval FTW" metric={metricApproval}/>
+      </div>
+      <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        <div className="rounded-xl border p-4"><p className="text-xs text-muted-foreground">FTW ditolak</p><p className="mt-1 text-2xl font-bold">{data.metrics.rejected}</p></div>
+        <div className="rounded-xl border p-4"><p className="text-xs text-muted-foreground">FTW menunggu approval</p><p className="mt-1 text-2xl font-bold">{data.metrics.pending}</p></div>
+        <div className="rounded-xl border border-amber-200 bg-amber-50 p-4"><p className="text-xs text-amber-800">Approval melewati H+2</p><p className="mt-1 text-2xl font-bold text-amber-900">{data.metrics.approval.overduePending}</p></div>
+        <div className="rounded-xl border p-4"><p className="text-xs text-muted-foreground">FTW menunggu P5M (QUEUED)</p><p className="mt-1 text-2xl font-bold">{data.metrics.approval.queued}</p></div>
+      </section>
+
+      <section className="rounded-xl border p-4">
+        <div className="flex items-start gap-2"><AlertTriangle className="mt-0.5 h-5 w-5 text-amber-600"/><div><h2 className="font-semibold">Catatan metode perhitungan</h2><p className="mt-1 text-sm text-muted-foreground">{data.note} Penyebut persentase hanya laporan yang sudah masuk. Approval dihitung dari keputusan selesai (disetujui/ditolak); approval pending yang melewati H+2 ditampilkan terpisah. Izin keterlambatan tidak mengubah waktu aktual submit.</p></div></div>
+      </section>
+
+      <section className="space-y-2"><h2 className="font-semibold">Approval FTW yang melewati H+2</h2><div className="overflow-x-auto rounded-xl border"><table className="w-full min-w-[650px] text-sm"><thead className="bg-muted/50"><tr>{["Tanggal","Shift","NIK","Nama","Waktu Submit","Status"].map(x=><th key={x} className="px-3 py-3 text-left">{x}</th>)}</tr></thead><tbody>{data.overduePending.map(r=><tr key={r.id} className="border-t"><td className="px-3 py-2">{dayLabel(r.eventDate)}</td><td className="px-3 py-2">{r.shiftLabel}</td><td className="px-3 py-2">{r.nik}</td><td className="px-3 py-2">{r.name ?? "—"}</td><td className="px-3 py-2">{dateLabel(r.submittedAt)}</td><td className="px-3 py-2 text-amber-700">Terlambat · Belum diputuskan</td></tr>)}{!data.overduePending.length && <tr><td colSpan={6} className="p-5 text-center text-muted-foreground">Tidak ada approval pending yang melewati H+2.</td></tr>}</tbody></table></div></section>
+
+      <section className="space-y-2"><h2 className="font-semibold">Riwayat keterlambatan submit FTW</h2><div className="overflow-x-auto rounded-xl border"><table className="w-full min-w-[650px] text-sm"><thead className="bg-muted/50"><tr>{["Tanggal","Shift","NIK","Nama","Waktu Submit","Status"].map(x=><th key={x} className="px-3 py-3 text-left">{x}</th>)}</tr></thead><tbody>{data.ftw.filter(r=>r.submitStatus==="TERLAMBAT").map(r=><tr key={r.id} className="border-t"><td className="px-3 py-2">{dayLabel(r.eventDate)}</td><td className="px-3 py-2">{r.shiftLabel}</td><td className="px-3 py-2">{r.nik}</td><td className="px-3 py-2">{r.name ?? "—"}</td><td className="px-3 py-2">{dateLabel(r.submittedAt)}</td><td className="px-3 py-2 text-rose-700">Terlambat</td></tr>)}{!data.ftw.some(r=>r.submitStatus==="TERLAMBAT") && <tr><td colSpan={6} className="p-5 text-center text-muted-foreground">Tidak ada FTW terlambat pada periode ini.</td></tr>}</tbody></table></div></section>
+
+      <section className="space-y-2"><h2 className="font-semibold">Riwayat keterlambatan submit P5M</h2><div className="overflow-x-auto rounded-xl border"><table className="w-full min-w-[650px] text-sm"><thead className="bg-muted/50"><tr>{["Tanggal","Shift","NIK Pengawas","Nama Pengawas","Waktu Submit","Alasan"].map(x=><th key={x} className="px-3 py-3 text-left">{x}</th>)}</tr></thead><tbody>{data.p5m.filter(r=>r.submitStatus==="TERLAMBAT").map(r=><tr key={r.id} className="border-t"><td className="px-3 py-2">{dayLabel(r.scheduleDate)}</td><td className="px-3 py-2">{r.shiftLabel}</td><td className="px-3 py-2">{r.nik ?? "—"}</td><td className="px-3 py-2">{r.name ?? "—"}</td><td className="px-3 py-2">{dateLabel(r.submittedAt)}</td><td className="px-3 py-2">{r.lateReason ?? "—"}</td></tr>)}{!data.p5m.some(r=>r.submitStatus==="TERLAMBAT") && <tr><td colSpan={6} className="p-5 text-center text-muted-foreground">Tidak ada P5M terlambat pada periode ini.</td></tr>}</tbody></table></div></section>
+
+      <section className="space-y-2"><h2 className="font-semibold">Pengajuan izin keterlambatan</h2><div className="overflow-x-auto rounded-xl border"><table className="w-full min-w-[700px] text-sm"><thead className="bg-muted/50"><tr>{["Jenis","Tanggal","Shift","Alasan","Status izin","Catatan reviewer"].map(x=><th key={x} className="px-3 py-3 text-left">{x}</th>)}</tr></thead><tbody>{data.lateRequests.map(r=><tr key={r.id} className="border-t"><td className="px-3 py-2">{r.reportType}</td><td className="px-3 py-2">{dayLabel(r.eventDate)}</td><td className="px-3 py-2">{r.shiftLabel}</td><td className="px-3 py-2">{r.reason}</td><td className="px-3 py-2">{r.status}</td><td className="px-3 py-2">{r.reviewNote ?? "—"}</td></tr>)}{!data.lateRequests.length && <tr><td colSpan={6} className="p-5 text-center text-muted-foreground">Belum ada pengajuan izin pada periode ini.</td></tr>}</tbody></table></div></section>
+    </>}
+  </main>;
+}
