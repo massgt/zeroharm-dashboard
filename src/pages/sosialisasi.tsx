@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { Fragment, useEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
 	BookOpen,
@@ -268,7 +268,7 @@ export default function Sosialisasi() {
 	const [search, setSearch] = useState("");
 	const [statusFilter, setStatusFilter] = useState("all");
 	const [departmentFilter, setDepartmentFilter] = useState("all");
-	const [expandedNik, setExpandedNik] = useState<string | null>(null);
+	const [expandedEmployeeKey, setExpandedEmployeeKey] = useState<string | null>(null);
 
 	const {
 		data: periodsResponse,
@@ -752,13 +752,13 @@ export default function Sosialisasi() {
 									</thead>
 
 									<tbody>
-										{filteredEmployees.map((employee) => {
-											const isExpanded = expandedNik === employee.nik;
+										{filteredEmployees.map((employee, index) => {
+											const employeeKey = employee.nik || `${employee.name}-${employee.department ?? ""}-${employee.jabatan ?? ""}-${index}`;
+											const isExpanded = expandedEmployeeKey === employeeKey;
 
 											return (
-												<>
+												<Fragment key={employeeKey}>
 													<tr
-														key={employee.nik}
 														className={`border-b transition-colors ${
 															employee.status === "Cuti"
 																? "bg-rose-50 hover:bg-rose-100/80 dark:bg-rose-950/20 dark:hover:bg-rose-950/35"
@@ -770,7 +770,7 @@ export default function Sosialisasi() {
 																{employee.name}
 															</div>
 															<div className="mt-1 text-[11px] text-muted-foreground">
-																{employee.nik}
+																{employee.nik && <>{employee.nik}{" "}</>}
 																{employee.jabatan
 																	? ` • ${employee.jabatan}`
 																	: ""}
@@ -815,8 +815,8 @@ export default function Sosialisasi() {
 															<button
 																type="button"
 																onClick={() =>
-																	setExpandedNik(
-																		isExpanded ? null : employee.nik,
+																	setExpandedEmployeeKey(
+																		isExpanded ? null : employeeKey,
 																	)
 																}
 																className="inline-flex h-8 w-8 items-center justify-center rounded-md hover:bg-muted"
@@ -833,7 +833,7 @@ export default function Sosialisasi() {
 
 													{isExpanded && (
 														<tr
-															key={`${employee.nik}-detail`}
+															key={`${employeeKey}-detail`}
 															className="border-b bg-muted/20"
 														>
 															<td colSpan={7} className="px-4 py-4">
@@ -857,7 +857,7 @@ export default function Sosialisasi() {
 															</td>
 														</tr>
 													)}
-												</>
+												</Fragment>
 											);
 										})}
 									</tbody>

@@ -29,6 +29,7 @@ import {
 type EmployeeStatus = "all" | "onsite" | "leave";
 type EmploymentFilter = "all" | "active" | "inactive";
 type EmployeeRole = "PJO" | "HSE" | "PENGAWAS" | "CREW";
+type FtwCategory = "GENERAL" | "DRIVER" | "NON_DRIVER";
 
 const defaultTargets = {
 	PJO: {
@@ -128,6 +129,7 @@ interface EmployeeImportPreviewRow {
 	department: string;
 	jabatan: string;
 	role: EmployeeRole;
+	ftwCategory: FtwCategory;
 	status: "ONSITE" | "CUTI";
 	action: "BARU" | "UPDATE";
 }
@@ -207,6 +209,7 @@ export default function MasterDataEmployees({
 			{ header: "Departemen", key: "departemen", width: 25 },
 			{ header: "Jabatan", key: "jabatan", width: 35 },
 			{ header: "Role", key: "role", width: 18 },
+			{ header: "FTW Category", key: "ftwCategory", width: 20 },
 			{ header: "Status", key: "status", width: 18 },
 			...targetColumns,
 		];
@@ -259,7 +262,7 @@ export default function MasterDataEmployees({
 		// FILTER
 		sheet.autoFilter = {
 			from: "A1",
-			to: "R501",
+			to: "T501",
 		};
 
 		// DROPDOWN STATUS
@@ -274,6 +277,15 @@ export default function MasterDataEmployees({
 			};
 
 			sheet.getCell(`F${row}`).dataValidation = {
+				type: "list",
+				allowBlank: false,
+				formulae: ['"GENERAL,DRIVER,NON_DRIVER"'],
+				showErrorMessage: true,
+				errorTitle: "Kategori FTW tidak valid",
+				error: "Pilih GENERAL, DRIVER, atau NON_DRIVER.",
+			};
+
+			sheet.getCell(`G${row}`).dataValidation = {
 				type: "list",
 				allowBlank: false,
 				formulae: ['"ONSITE,CUTI"'],
@@ -295,6 +307,7 @@ export default function MasterDataEmployees({
 			["Nama", "Nama lengkap karyawan."],
 			["Departemen", "Departemen atau bagian karyawan."],
 			["Jabatan", "Jabatan resmi karyawan."],
+			["FTW Category", "Pilih GENERAL, DRIVER, atau NON_DRIVER sesuai fungsi pekerjaan personel."],
 			["Status", "Pilih ONSITE atau CUTI melalui dropdown."],
 			[
 				"Pengisian Data",
@@ -308,8 +321,8 @@ export default function MasterDataEmployees({
 				"Data nama, departemen, jabatan, dan status kehadiran diperbarui.",
 			],
 			[
-				"Role SAP",
-				"Role PJO, HSE, dan target SAP karyawan lama tetap dipertahankan.",
+				"Role dan Target",
+				"Role dan target SAP/OPK karyawan lama diperbarui mengikuti nilai pada file import.",
 			],
 			[
 				"Data Kosong",
@@ -326,9 +339,9 @@ export default function MasterDataEmployees({
 		]);
 
 		guide.mergeCells("A1:B1");
-		guide.mergeCells("A9:B9");
+		guide.mergeCells("A11:B11");
 
-		[1, 9].forEach((rowNumber) => {
+		[1, 11].forEach((rowNumber) => {
 			const row = guide.getRow(rowNumber);
 			row.height = 28;
 
@@ -460,6 +473,7 @@ export default function MasterDataEmployees({
 			const departmentCol = getColumn("Departemen", "Department");
 			const jabatanCol = getColumn("Jabatan", "Position");
 			const roleCol = getColumn("Role");
+			const ftwCategoryCol = getColumn("FTW Category", "Kategori FTW");
 			const statusCol = getColumn("Status", "Status Kehadiran");
 
 			if (
@@ -468,10 +482,11 @@ export default function MasterDataEmployees({
 				!departmentCol ||
 				!jabatanCol ||
 				!roleCol ||
+				!ftwCategoryCol ||
 				!statusCol
 			) {
 				throw new Error(
-					"Header wajib: NIK, Nama, Departemen, Jabatan, Role, Status.",
+					"Header wajib: NIK, Nama, Departemen, Jabatan, Role, FTW Category, Status.",
 				);
 			}
 
@@ -491,6 +506,7 @@ export default function MasterDataEmployees({
 				const department = normalize(row.getCell(departmentCol).value);
 				const jabatan = normalize(row.getCell(jabatanCol).value);
 				const role = normalize(row.getCell(roleCol).value).toUpperCase();
+				const ftwCategory = normalize(row.getCell(ftwCategoryCol).value).toUpperCase() || "GENERAL";
 				const status = normalize(row.getCell(statusCol).value).toUpperCase();
 
 				if (!nik || !name || !department || !jabatan || !status) {
@@ -533,6 +549,11 @@ export default function MasterDataEmployees({
 					return;
 				}
 
+				if (!["GENERAL", "DRIVER", "NON_DRIVER"].includes(ftwCategory)) {
+					errors.push({ row: rowNumber, nik, reason: "Kategori FTW harus GENERAL, DRIVER, atau NON_DRIVER." });
+					return;
+				}
+
 				rows.push({
 					row: rowNumber,
 					nik,
@@ -540,6 +561,7 @@ export default function MasterDataEmployees({
 					department,
 					jabatan,
 					role: role as EmployeeRole,
+					ftwCategory: ftwCategory as FtwCategory,
 					status,
 					action: existingNiks.has(normalizedNik) ? "UPDATE" : "BARU",
 				});
@@ -845,6 +867,7 @@ export default function MasterDataEmployees({
 												<th className="p-3 text-left">Departemen</th>
 												<th className="p-3 text-left">Jabatan</th>
 												<th className="p-3 text-left">Role</th>
+												<th className="p-3 text-left">FTW Category</th>
 												<th className="p-3 text-left">Status</th>
 												<th className="p-3 text-left">Aksi</th>
 											</tr>
@@ -862,6 +885,7 @@ export default function MasterDataEmployees({
 														<Badge variant="secondary">{row.role}</Badge>
 													</td>
 
+													<td className="p-3"><Badge variant="outline">{row.ftwCategory}</Badge></td>
 													<td className="p-3">
 														<Badge variant="outline">{row.status}</Badge>
 													</td>
