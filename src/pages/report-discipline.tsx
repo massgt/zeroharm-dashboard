@@ -3,7 +3,7 @@ import { customFetch } from "@/api-client/custom-fetch";
 import { useAuth } from "@/auth/auth-context";
 import { Button } from "@/components/ui/button";
 import { DataLoading } from "@/components/data-loading";
-import { AlertTriangle, CalendarClock, ClipboardCheck, FileSpreadsheet, RefreshCw } from "lucide-react";
+import { AlertTriangle, CalendarClock, RefreshCw } from "lucide-react";
 
 type Metric = { submitted: number; onTime: number; late: number; percent: number };
 type DisciplineData = {
@@ -22,7 +22,6 @@ type DisciplineData = {
 
 const dateLabel = (value: string) => new Date(value).toLocaleString("id-ID", { timeZone: "Asia/Makassar", dateStyle: "medium", timeStyle: "short" });
 const dayLabel = (value: string) => new Date(value + "T00:00:00").toLocaleDateString("id-ID", { dateStyle: "medium" });
-const statusText = (value: string) => value === "TEPAT_WAKTU" ? "Tepat waktu" : value === "TERLAMBAT" ? "Terlambat" : value;
 
 function MetricCard({ title, metric }: { title: string; metric: Metric }) {
   return <article className="rounded-xl border bg-card p-4 shadow-sm">
