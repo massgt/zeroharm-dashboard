@@ -6,6 +6,18 @@
       "destination": "https://zeroharm-api.vercel.app/api/:path*"
     },
     {
+      "source": "/api/upload/excel-chunk-url",
+      "destination": "https://zeroharm-hdty3faef-sigit-wijayas-projects.vercel.app/api/upload/excel-chunk-url"
+    },
+    {
+      "source": "/api/upload/excel-chunked",
+      "destination": "https://zeroharm-hdty3faef-sigit-wijayas-projects.vercel.app/api/upload/excel-chunked"
+    },
+    {
+      "source": "/api/safety-campaigns/:id/images",
+      "destination": "https://zeroharm-hdty3faef-sigit-wijayas-projects.vercel.app/api/safety-campaigns/:id/images"
+    },
+    {
       "source": "/api/:path*",
       "destination": "https://zeroharm-api-git-dev-sigit-wijayas-projects.vercel.app/api/:path*"
     },
