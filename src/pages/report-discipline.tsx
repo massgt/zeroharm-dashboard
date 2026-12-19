@@ -84,7 +84,7 @@ export default function ReportDiscipline() {
     <header className="rounded-2xl bg-gradient-to-br from-slate-800 via-slate-900 to-blue-950 p-5 text-white shadow-lg sm:p-7">
       <div className="flex items-center gap-2 text-xs font-semibold tracking-wider text-blue-200"><CalendarClock className="h-4 w-4"/> ZERO HARM 2.0 · REPORTING DISCIPLINE</div>
       <h1 className="mt-2 text-2xl font-extrabold sm:text-3xl">Monitoring Kedisiplinan Pelaporan</h1>
-      <p className="mt-2 max-w-3xl text-sm text-slate-300">Ketepatan waktu submit FTW, submit P5M, dan approval FTW berdasarkan batas H+2 dari awal shift.</p>
+      <p className="mt-2 max-w-3xl text-sm text-slate-300">Ketepatan waktu submit FTW, submit P5M, dan approval FTW berdasarkan batas H+2 jam dari awal shift.</p>
       {data && <p className="mt-3 text-xs text-slate-300">{data.scope === "SUPERVISOR" ? "Cakupan: penugasan approval FTW dan laporan P5M Anda." : "Cakupan: seluruh site."}</p>}
     </header>
 
@@ -106,12 +106,12 @@ export default function ReportDiscipline() {
       <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <div className="rounded-xl border p-4"><p className="text-xs text-muted-foreground">FTW ditolak</p><p className="mt-1 text-2xl font-bold">{data.metrics.rejected}</p></div>
         <div className="rounded-xl border p-4"><p className="text-xs text-muted-foreground">FTW menunggu approval</p><p className="mt-1 text-2xl font-bold">{data.metrics.pending}</p></div>
-        <div className="rounded-xl border border-amber-200 bg-amber-50 p-4"><p className="text-xs text-amber-800">Approval melewati H+2</p><p className="mt-1 text-2xl font-bold text-amber-900">{data.metrics.approval.overduePending}</p></div>
+        <div className="rounded-xl border border-amber-200 bg-amber-50 p-4"><p className="text-xs text-amber-800">Approval melewati H+2 jam</p><p className="mt-1 text-2xl font-bold text-amber-900">{data.metrics.approval.overduePending}</p></div>
         <div className="rounded-xl border p-4"><p className="text-xs text-muted-foreground">FTW menunggu P5M (QUEUED)</p><p className="mt-1 text-2xl font-bold">{data.metrics.approval.queued}</p></div>
       </section>
 
       <section className="rounded-xl border p-4">
-        <div className="flex items-start gap-2"><AlertTriangle className="mt-0.5 h-5 w-5 text-amber-600"/><div><h2 className="font-semibold">Catatan metode perhitungan</h2><p className="mt-1 text-sm text-muted-foreground">{data.note} Penyebut persentase hanya laporan yang sudah masuk. Approval dihitung dari keputusan selesai (disetujui/ditolak); approval pending yang melewati H+2 ditampilkan terpisah. Izin keterlambatan tidak mengubah waktu aktual submit.</p></div></div>
+        <div className="flex items-start gap-2"><AlertTriangle className="mt-0.5 h-5 w-5 text-amber-600"/><div><h2 className="font-semibold">Catatan metode perhitungan</h2><p className="mt-1 text-sm text-muted-foreground">{data.note} Penyebut persentase hanya laporan yang sudah masuk. Approval dihitung dari keputusan selesai (disetujui/ditolak); approval pending yang melewati H+2 jam ditampilkan terpisah. Izin keterlambatan tidak mengubah waktu aktual submit.</p></div></div>
       </section>
 
       <section className="rounded-xl border bg-card p-4">
@@ -120,7 +120,7 @@ export default function ReportDiscipline() {
         <div className="mt-3 flex gap-4 text-xs text-muted-foreground"><span className="inline-flex items-center gap-1"><i className="h-2 w-2 rounded-sm bg-sky-500"/> FTW</span><span className="inline-flex items-center gap-1"><i className="h-2 w-2 rounded-sm bg-emerald-500"/> P5M</span></div>
       </section>
 
-      <section className="space-y-2"><h2 className="font-semibold">Approval FTW yang melewati H+2</h2><div className="overflow-x-auto rounded-xl border"><table className="w-full min-w-[650px] text-sm"><thead className="bg-muted/50"><tr>{["Tanggal","Shift","NIK","Nama","Waktu Submit","Status"].map(x=><th key={x} className="px-3 py-3 text-left">{x}</th>)}</tr></thead><tbody>{data.overduePending.map(r=><tr key={r.id} className="border-t"><td className="px-3 py-2">{dayLabel(r.eventDate)}</td><td className="px-3 py-2">{r.shiftLabel}</td><td className="px-3 py-2">{r.nik}</td><td className="px-3 py-2">{r.name ?? "—"}</td><td className="px-3 py-2">{dateLabel(r.submittedAt)}</td><td className="px-3 py-2 text-amber-700">Terlambat · Belum diputuskan</td></tr>)}{!data.overduePending.length && <tr><td colSpan={6} className="p-5 text-center text-muted-foreground">Tidak ada approval pending yang melewati H+2.</td></tr>}</tbody></table></div></section>
+      <section className="space-y-2"><h2 className="font-semibold">Approval FTW yang melewati H+2 jam</h2><div className="overflow-x-auto rounded-xl border"><table className="w-full min-w-[650px] text-sm"><thead className="bg-muted/50"><tr>{["Tanggal","Shift","NIK","Nama","Waktu Submit","Status"].map(x=><th key={x} className="px-3 py-3 text-left">{x}</th>)}</tr></thead><tbody>{data.overduePending.map(r=><tr key={r.id} className="border-t"><td className="px-3 py-2">{dayLabel(r.eventDate)}</td><td className="px-3 py-2">{r.shiftLabel}</td><td className="px-3 py-2">{r.nik}</td><td className="px-3 py-2">{r.name ?? "—"}</td><td className="px-3 py-2">{dateLabel(r.submittedAt)}</td><td className="px-3 py-2 text-amber-700">Terlambat · Belum diputuskan</td></tr>)}{!data.overduePending.length && <tr><td colSpan={6} className="p-5 text-center text-muted-foreground">Tidak ada approval pending yang melewati H+2 jam.</td></tr>}</tbody></table></div></section>
 
       <section className="space-y-2"><h2 className="font-semibold">Approval FTW yang selesai terlambat</h2><div className="overflow-x-auto rounded-xl border"><table className="w-full min-w-[650px] text-sm"><thead className="bg-muted/50"><tr>{["Tanggal","Shift","NIK","Nama","Waktu Approval","Status"].map(x=><th key={x} className="px-3 py-3 text-left">{x}</th>)}</tr></thead><tbody>{data.approvalLate.map(r=><tr key={r.id} className="border-t"><td className="px-3 py-2">{dayLabel(r.eventDate)}</td><td className="px-3 py-2">{r.shiftLabel}</td><td className="px-3 py-2">{r.nik}</td><td className="px-3 py-2">{r.name ?? "—"}</td><td className="px-3 py-2">{r.approvedAt ? dateLabel(r.approvedAt) : "—"}</td><td className="px-3 py-2 text-rose-700">Diputuskan terlambat</td></tr>)}{!data.approvalLate.length && <tr><td colSpan={6} className="p-5 text-center text-muted-foreground">Tidak ada approval selesai yang terlambat.</td></tr>}</tbody></table></div></section>
 
