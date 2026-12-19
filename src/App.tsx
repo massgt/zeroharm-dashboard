@@ -20,6 +20,7 @@ import FTWManagement from "@/pages/ftw-management";
 import P5M from "@/pages/p5m";
 import P5MManagement from "@/pages/p5m-management";
 import P5MMonitoring from "@/pages/p5m-monitoring";
+import ReportDiscipline from "@/pages/report-discipline";
 import { GlobalSearchProvider } from "@/search/global-search-context";
 
 const queryClient = new QueryClient();
@@ -51,6 +52,7 @@ function Router() {
       <Route path="/" component={Dashboard} />
       <Route path="/login" component={Login} />
       <Route path="/ftw" component={FTW} />
+      <Route path="/report-discipline"><FTWMonitoringRoute component={ReportDiscipline} /></Route>
       <Route path="/ftw/monitoring"><FTWMonitoringRoute component={FTWMonitoring} /></Route>
       <Route path="/management/ftw"><AdminRoute component={FTWManagement} /></Route>
       <Route path="/p5m" component={P5M} />
