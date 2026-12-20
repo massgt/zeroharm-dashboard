@@ -12,7 +12,6 @@ type ShiftLock = { shift: string; nik?: string | null; supervisorName: string; s
 type ScheduleDetail = Schedule & { items: ScheduleItem[]; shiftLocks?: ShiftLock[] };
 type ReportItem = { scheduleItemId: string; isCompliant: boolean; actualTitle: string; notes: string };
 type HistoryResponse = { data: HistoryReport[]; total: number; page: number; pageSize: number; totalPages: number };
-type CorrectionReviewData = { requests: Array<{ id: string; p5mSubmissionId: string; currentSupervisorUserId: string; currentShift: "DAY" | "NIGHT" | "MOBILE"; reason: string; createdAt: string; requesterNik: string; requesterName: string | null; eventDate: string }>; supervisors: Array<{ id: string; nik: string; name: string | null }> };
 type HistoryReport = {
   id: string; scheduleDate: string; shift: string; submittedAt: string; punctualityStatus?: "ON_TIME" | "LATE"; lateReason?: string | null;
   generalNotes?: string | null; nik?: string | null; supervisorName: string; items: Array<{
@@ -30,10 +29,6 @@ export default function P5M() {
   const [includeMobileCoverage, setIncludeMobileCoverage] = useState(false);
   const [conflictLock, setConflictLock] = useState<ShiftLock | null>(null);
   const [lateReason, setLateReason] = useState("");
-  const [reviewData, setReviewData] = useState<CorrectionReviewData>({ requests: [], supervisors: [] });
-  const [reviewNotes, setReviewNotes] = useState<Record<string, string>>({});
-  const [reviewAssignments, setReviewAssignments] = useState<Record<string, { supervisorUserId: string; shift: "DAY" | "NIGHT" | "MOBILE" }>>({});
-  const [reviewingCorrectionId, setReviewingCorrectionId] = useState("");
   const [notes, setNotes] = useState("");
   const [items, setItems] = useState<Record<string, ReportItem>>({});
   const [history, setHistory] = useState<HistoryReport[]>([]);
@@ -73,7 +68,6 @@ export default function P5M() {
   useEffect(() => {
     if (!isAuthenticated || !canReport) { setLoading(false); return; }
     void loadForDate(date);
-    if (role === "admin") { customFetch<CorrectionReviewData>("/api/p5m/responsibility-corrections", { responseType: "json", credentials: "include" }).then(setReviewData).catch(err => setError(err instanceof Error ? err.message : "Gagal memuat permintaan koreksi P5M.")); }
   }, [isAuthenticated, role, date, historyPage]);
 
   async function openScheduleList() {
@@ -147,50 +141,6 @@ export default function P5M() {
       setFeedback({ title: "Gagal mengirim laporan", description: message, variant: "error" });
       await loadForDate(date);
     } finally { setSubmitting(false); }
-  }
-
-  async function reviewResponsibilityCorrection(requestId: string, decision: "APPROVED" | "REJECTED") {
-    const reviewNote = (reviewNotes[requestId] ?? "").trim();
-    const assignment = reviewAssignments[requestId];
-    if (decision === "REJECTED" && !reviewNote) {
-      setError("Catatan penolakan wajib diisi.");
-      return;
-    }
-    if (decision === "APPROVED" && (!assignment?.supervisorUserId || !assignment.shift)) {
-      setError("Pilih pengawas dan shift/tim penanggung jawab yang baru.");
-      return;
-    }
-
-    setReviewingCorrectionId(requestId);
-    setError("");
-    try {
-      await customFetch(`/api/p5m/responsibility-corrections/${requestId}/review`, {
-        method: "PATCH",
-        body: JSON.stringify({
-          decision,
-          reviewNote,
-          ...(decision === "APPROVED" ? {
-            newSupervisorUserId: assignment.supervisorUserId,
-            newShift: assignment.shift,
-          } : {}),
-        }),
-        responseType: "json",
-        credentials: "include",
-      });
-      setReviewData(current => ({
-        ...current,
-        requests: current.requests.filter(request => request.id !== requestId),
-      }));
-      setFeedback({
-        title: decision === "REJECTED" ? "Permintaan koreksi ditolak" : "Permintaan koreksi disetujui",
-        description: decision === "REJECTED" ? "Penolakan tersimpan dan catatan akan terlihat oleh Pengawas." : "Penanggung jawab P5M berhasil diperbarui.",
-        variant: "success",
-      });
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Gagal memproses permintaan koreksi.");
-    } finally {
-      setReviewingCorrectionId("");
-    }
   }
 
   const selectedShiftLock = detail?.shiftLocks?.find(lock => lock.shift === shift) ?? null;
