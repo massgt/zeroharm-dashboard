@@ -19,6 +19,7 @@ import FTWMonitoring from "@/pages/ftw-monitoring";
 import FTWApproval from "@/pages/ftw-approval";
 import FTWManagement from "@/pages/ftw-management";
 import P5M from "@/pages/p5m";
+import P5MCorrectionRequest from "@/pages/p5m-correction-request";
 import P5MCorrectionApproval from "@/pages/p5m-correction-approval";
 import P5MManagement from "@/pages/p5m-management";
 import P5MMonitoring from "@/pages/p5m-monitoring";
@@ -59,6 +60,7 @@ function Router() {
       <Route path="/ftw/monitoring"><FTWMonitoringRoute component={FTWMonitoring} /></Route>
       <Route path="/management/ftw"><AdminRoute component={FTWManagement} /></Route>
       <Route path="/p5m" component={P5M} />
+      <Route path="/p5m/corrections"><SupervisorRoute component={P5MCorrectionRequest} /></Route>
       <Route path="/approval/p5m-corrections"><AdminRoute component={P5MCorrectionApproval} /></Route>
       <Route path="/p5m/monitoring"><P5MMonitoringRoute component={P5MMonitoring} /></Route>
       <Route path="/management/p5m"><AdminRoute component={P5MManagement} /></Route>
