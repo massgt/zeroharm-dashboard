@@ -31,6 +31,10 @@ export default function P5MCorrectionApproval() {
   const [assignments, setAssignments] = useState<Record<string, { supervisorUserId: string; shift: Shift }>>({});
   const [processing, setProcessing] = useState("");
   const [feedback, setFeedback] = useState("");
+  const [approvalPage, setApprovalPage] = useState(1);
+  const approvalPageSize = 5;
+  const approvalPageCount = Math.max(1, Math.ceil(data.requests.length / approvalPageSize));
+  const visibleRequests = data.requests.slice((approvalPage - 1) * approvalPageSize, approvalPage * approvalPageSize);
 
   async function load() {
     setLoading(true);
@@ -38,6 +42,7 @@ export default function P5MCorrectionApproval() {
     try {
       const result = await customFetch<ReviewData>("/api/p5m/responsibility-corrections", { responseType: "json", credentials: "include" });
       setData(result);
+      setApprovalPage(1);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Gagal memuat permintaan koreksi P5M.");
     } finally {
@@ -75,7 +80,11 @@ export default function P5MCorrectionApproval() {
         responseType: "json",
         credentials: "include",
       });
-      setData(current => ({ ...current, requests: current.requests.filter(item => item.id !== request.id) }));
+      setData(current => {
+        const remainingRequests = current.requests.filter(item => item.id !== request.id);
+        setApprovalPage(page => Math.min(page, Math.max(1, Math.ceil(remainingRequests.length / approvalPageSize))));
+        return { ...current, requests: remainingRequests };
+      });
       setFeedback(decision === "REJECTED" ? "Permintaan koreksi berhasil ditolak." : "Permintaan koreksi berhasil disetujui.");
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Gagal memproses permintaan koreksi.");
@@ -102,8 +111,17 @@ export default function P5MCorrectionApproval() {
     {error && <p role="alert" className="rounded-lg border border-rose-200 bg-rose-50 p-3 text-sm text-rose-800">{error}</p>}
     {feedback && <p role="status" className="rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800">{feedback}</p>}
     <div className="flex justify-end"><Button variant="outline" onClick={() => void load()} disabled={loading}>Muat ulang</Button></div>
-    {loading ? <div className="flex items-center gap-2 rounded-xl border p-8 text-sm text-muted-foreground"><LoaderCircle className="h-4 w-4 animate-spin"/>Memuat permintaan koreksi...</div> : data.requests.length === 0 ? <div className="rounded-xl border border-dashed bg-card p-10 text-center"><CheckCircle2 className="mx-auto h-10 w-10 text-emerald-600"/><h2 className="mt-3 font-semibold">Tidak ada permintaan koreksi</h2><p className="mt-1 text-sm text-muted-foreground">Belum ada permintaan yang menunggu review HSE.</p></div> : <div className="grid gap-4 lg:grid-cols-2">
-      {data.requests.map(request => {
+    {loading ? <div className="flex items-center gap-2 rounded-xl border p-8 text-sm text-muted-foreground"><LoaderCircle className="h-4 w-4 animate-spin"/>Memuat permintaan koreksi...</div> : data.requests.length === 0 ? <div className="rounded-xl border border-dashed bg-card p-10 text-center"><CheckCircle2 className="mx-auto h-10 w-10 text-emerald-600"/><h2 className="mt-3 font-semibold">Tidak ada permintaan koreksi</h2><p className="mt-1 text-sm text-muted-foreground">Belum ada permintaan yang menunggu review HSE.</p></div> : <>
+      <div className="flex flex-wrap items-center justify-between gap-3 text-sm">
+        <span className="text-muted-foreground">Menampilkan {(approvalPage - 1) * approvalPageSize + 1}–{Math.min(approvalPage * approvalPageSize, data.requests.length)} dari {data.requests.length} permintaan</span>
+        <div className="flex items-center gap-2">
+          <Button type="button" size="sm" variant="outline" disabled={approvalPage === 1} onClick={() => setApprovalPage(page => Math.max(1, page - 1))}>Sebelumnya</Button>
+          <span className="tabular-nums">{approvalPage} / {approvalPageCount}</span>
+          <Button type="button" size="sm" variant="outline" disabled={approvalPage === approvalPageCount} onClick={() => setApprovalPage(page => Math.min(approvalPageCount, page + 1))}>Berikutnya</Button>
+        </div>
+      </div>
+      <div className="grid gap-4 lg:grid-cols-2">
+      {visibleRequests.map(request => {
         const assignment = assignments[request.id] ?? { supervisorUserId: request.currentSupervisorUserId, shift: request.currentShift };
         return <article key={request.id} className="overflow-hidden rounded-xl border bg-card shadow-sm">
           <div className="h-1.5 bg-gradient-to-r from-blue-600 via-indigo-500 to-violet-500"/>
@@ -119,6 +137,7 @@ export default function P5MCorrectionApproval() {
           </div>
         </article>;
       })}
-    </div>}
+      </div>
+    </>}
   </div>;
 }
