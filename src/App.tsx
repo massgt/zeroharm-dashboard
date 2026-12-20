@@ -40,6 +40,12 @@ function FTWMonitoringRoute({ component: Component }: { component: ComponentType
   return ["admin", "pjo", "supervisor"].includes(role) ? <Component /> : <Redirect to="/" />;
 }
 
+function SupervisorRoute({ component: Component }: { component: ComponentType }) {
+  const { role, loading } = useAuth();
+  if (loading) return <div className="p-8 text-sm text-muted-foreground">Memeriksa sesi...</div>;
+  return role === "supervisor" ? <Component /> : <Redirect to="/" />;
+}
+
 function P5MMonitoringRoute({ component: Component }: { component: ComponentType }) {
   const { role, loading } = useAuth();
   if (loading) return <div className="p-8 text-sm text-muted-foreground">Memeriksa sesi...</div>;
