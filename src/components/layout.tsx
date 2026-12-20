@@ -1,5 +1,5 @@
 import { Link, useLocation } from "wouter";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useGlobalSearch } from "@/search/global-search-context";
 import { useAuth } from "@/auth/auth-context";
 import {
@@ -39,9 +39,43 @@ export function Layout({ children }: { children: React.ReactNode }) {
 	const [notificationsOpen, setNotificationsOpen] = useState(false);
 	const [notifications, setNotifications] = useState<UserNotification[]>([]);
 	const [notificationsLoading, setNotificationsLoading] = useState(false);
+	const notificationMenuRef = useRef<HTMLDivElement>(null);
+	const settingsMenuRef = useRef<HTMLDivElement>(null);
+	const profileMenuRef = useRef<HTMLDivElement>(null);
+	const sidebarProfileMenuRef = useRef<HTMLDivElement>(null);
 	const { isAdmin, isAuthenticated, role, nik, displayName, jabatan, logout } = useAuth();
 	const { toast } = useToast();
 	const { query: globalSearch, setQuery: setGlobalSearch } = useGlobalSearch();
+
+	useEffect(() => {
+		const handleOutsideInteraction = (event: PointerEvent) => {
+			const target = event.target as Node;
+			if (!notificationMenuRef.current?.contains(target)) setNotificationsOpen(false);
+			if (!settingsMenuRef.current?.contains(target)) setSettingsOpen(false);
+			if (!profileMenuRef.current?.contains(target)) setProfileOpen(false);
+			if (!sidebarProfileMenuRef.current?.contains(target)) setSidebarProfileOpen(false);
+		};
+		const handleEscape = (event: KeyboardEvent) => {
+			if (event.key !== "Escape") return;
+			setNotificationsOpen(false);
+			setSettingsOpen(false);
+			setProfileOpen(false);
+			setSidebarProfileOpen(false);
+		};
+		document.addEventListener("pointerdown", handleOutsideInteraction);
+		document.addEventListener("keydown", handleEscape);
+		return () => {
+			document.removeEventListener("pointerdown", handleOutsideInteraction);
+			document.removeEventListener("keydown", handleEscape);
+		};
+	}, []);
+
+	useEffect(() => {
+		setNotificationsOpen(false);
+		setSettingsOpen(false);
+		setProfileOpen(false);
+		setSidebarProfileOpen(false);
+	}, [location]);
 
 	const loadNotifications = async () => {
 		if (!isAuthenticated) { setNotifications([]); return; }
@@ -407,7 +441,7 @@ ${sidebarOpen ? "translate-x-0" : "-translate-x-full"}
 				{/* =====================================================
             USER PROFILE
         ===================================================== */}
-				<div className="shrink-0 p-3 border-t border-sidebar-border ">
+				<div ref={sidebarProfileMenuRef} className="shrink-0 p-3 border-t border-sidebar-border ">
 					<button
 						type="button"
 						aria-label="Buka menu profil"
@@ -603,7 +637,7 @@ ${sidebarOpen ? "translate-x-0" : "-translate-x-full"}
 
 					{/* Right actions */}
 					<div className="flex shrink-0 items-center gap-1 md:gap-4">
-						<div className="relative">
+						<div ref={notificationMenuRef} className="relative">
 							<Button
 								variant="ghost"
 								size="icon"
@@ -624,7 +658,7 @@ ${sidebarOpen ? "translate-x-0" : "-translate-x-full"}
 							</div>}
 						</div>
 
-						<div className="relative hidden sm:block">
+						<div ref={settingsMenuRef} className="relative hidden sm:block">
 							<Button
 								variant="ghost"
 								size="icon"
@@ -648,7 +682,7 @@ ${sidebarOpen ? "translate-x-0" : "-translate-x-full"}
 							)}
 						</div>
 						{isAuthenticated ? (
-							<div className="relative flex items-center gap-2">
+							<div ref={profileMenuRef} className="relative flex items-center gap-2">
 								<span className="hidden text-sm text-muted-foreground lg:inline">Halo, <b className="text-foreground">{displayName}</b></span>
 								<Button variant="ghost" size="icon" aria-label="Buka profil pengguna" aria-expanded={profileOpen} onClick={() => setProfileOpen(open => !open)} className="rounded-full p-0">
 									<Avatar className="h-9 w-9 border"><img src={userLogo} alt="Profil pengguna" className="h-full w-full object-cover"/></Avatar>
