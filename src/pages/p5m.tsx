@@ -14,6 +14,7 @@ type ReportItem = { scheduleItemId: string; isCompliant: boolean; actualTitle: s
 type HistoryResponse = { data: HistoryReport[]; total: number; page: number; pageSize: number; totalPages: number };
 type CorrectionRequest = { id: string; p5mSubmissionId: string; currentShift: "DAY" | "NIGHT" | "MOBILE"; reason: string; status: "PENDING" | "APPROVED" | "REJECTED"; reviewNote?: string | null };
 type CorrectionAssignment = { p5mSubmissionId: string; eventDate: string; shift: "DAY" | "NIGHT" | "MOBILE"; supervisorUserId: string };
+type CorrectionReviewData = { requests: Array<{ id: string; p5mSubmissionId: string; currentSupervisorUserId: string; currentShift: "DAY" | "NIGHT" | "MOBILE"; reason: string; createdAt: string; requesterNik: string; requesterName: string | null; eventDate: string }>; supervisors: Array<{ id: string; nik: string; name: string | null }> };
 type HistoryReport = {
   id: string; scheduleDate: string; shift: string; submittedAt: string; punctualityStatus?: "ON_TIME" | "LATE"; lateReason?: string | null;
   generalNotes?: string | null; nik?: string | null; supervisorName: string; items: Array<{
@@ -35,6 +36,10 @@ export default function P5M() {
   const [correctionAssignments, setCorrectionAssignments] = useState<CorrectionAssignment[]>([]);
   const [correctionReasons, setCorrectionReasons] = useState<Record<string, string>>({});
   const [requestingCorrectionId, setRequestingCorrectionId] = useState("");
+  const [reviewData, setReviewData] = useState<CorrectionReviewData>({ requests: [], supervisors: [] });
+  const [reviewNotes, setReviewNotes] = useState<Record<string, string>>({});
+  const [reviewAssignments, setReviewAssignments] = useState<Record<string, { supervisorUserId: string; shift: "DAY" | "NIGHT" | "MOBILE" }>>({});
+  const [reviewingCorrectionId, setReviewingCorrectionId] = useState("");
   const [notes, setNotes] = useState("");
   const [items, setItems] = useState<Record<string, ReportItem>>({});
   const [history, setHistory] = useState<HistoryReport[]>([]);
@@ -75,6 +80,7 @@ export default function P5M() {
     if (!isAuthenticated || !canReport) { setLoading(false); return; }
     void loadForDate(date);
     if (role === "supervisor") { Promise.all([customFetch<CorrectionRequest[]>("/api/p5m/responsibility-corrections/mine", { responseType: "json", credentials: "include" }), customFetch<CorrectionAssignment[]>("/api/p5m/responsibility-corrections/assignments/mine", { responseType: "json", credentials: "include" })]).then(([requests, assignments]) => { setCorrectionRequests(requests); setCorrectionAssignments(assignments); }).catch(() => undefined); }
+    if (role === "admin") { customFetch<CorrectionReviewData>("/api/p5m/responsibility-corrections", { responseType: "json", credentials: "include" }).then(setReviewData).catch(err => setError(err instanceof Error ? err.message : "Gagal memuat permintaan koreksi P5M.")); }
   }, [isAuthenticated, role, date, historyPage]);
 
   async function openScheduleList() {
@@ -150,6 +156,50 @@ export default function P5M() {
     } finally { setSubmitting(false); }
   }
 
+  async function reviewResponsibilityCorrection(requestId: string, decision: "APPROVED" | "REJECTED") {
+    const reviewNote = (reviewNotes[requestId] ?? "").trim();
+    const assignment = reviewAssignments[requestId];
+    if (decision === "REJECTED" && !reviewNote) {
+      setError("Catatan penolakan wajib diisi.");
+      return;
+    }
+    if (decision === "APPROVED" && (!assignment?.supervisorUserId || !assignment.shift)) {
+      setError("Pilih pengawas dan shift/tim penanggung jawab yang baru.");
+      return;
+    }
+
+    setReviewingCorrectionId(requestId);
+    setError("");
+    try {
+      await customFetch(`/api/p5m/responsibility-corrections/${requestId}/review`, {
+        method: "PATCH",
+        body: JSON.stringify({
+          decision,
+          reviewNote,
+          ...(decision === "APPROVED" ? {
+            newSupervisorUserId: assignment.supervisorUserId,
+            newShift: assignment.shift,
+          } : {}),
+        }),
+        responseType: "json",
+        credentials: "include",
+      });
+      setReviewData(current => ({
+        ...current,
+        requests: current.requests.filter(request => request.id !== requestId),
+      }));
+      setFeedback({
+        title: decision === "REJECTED" ? "Permintaan koreksi ditolak" : "Permintaan koreksi disetujui",
+        description: decision === "REJECTED" ? "Penolakan tersimpan dan catatan akan terlihat oleh Pengawas." : "Penanggung jawab P5M berhasil diperbarui.",
+        variant: "success",
+      });
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Gagal memproses permintaan koreksi.");
+    } finally {
+      setReviewingCorrectionId("");
+    }
+  }
+
   async function requestResponsibilityCorrection(item: CorrectionAssignment) { const reason = (correctionReasons[item.p5mSubmissionId + ":" + item.shift] ?? "").trim(); if (!reason) { setError("Alasan koreksi penanggung jawab wajib diisi."); return; } setRequestingCorrectionId(item.p5mSubmissionId + ":" + item.shift); setError(""); try { const created = await customFetch<CorrectionRequest>("/api/p5m/responsibility-corrections", { method: "POST", body: JSON.stringify({ p5mSubmissionId: item.p5mSubmissionId, currentShift: item.shift, reason }), responseType: "json", credentials: "include" }); setCorrectionRequests(rows => [created, ...rows]); setFeedback({ title: "Permintaan koreksi dikirim", description: "Menunggu review HSE/Admin.", variant: "success" }); } catch (err) { setError(err instanceof Error ? err.message : "Gagal mengajukan koreksi penanggung jawab."); } finally { setRequestingCorrectionId(""); } }
 
   const selectedShiftLock = detail?.shiftLocks?.find(lock => lock.shift === shift) ?? null;
@@ -188,7 +238,13 @@ export default function P5M() {
     <div className="flex justify-end"><Button type="button" variant="outline" size="sm" className="w-full border-blue-200 text-blue-700 hover:bg-blue-50 sm:w-auto" onClick={() => void openScheduleList()}>Lihat Jadwal Tema P5M</Button></div>
     {loading ? <DataLoading variant="form" title="Memuat jadwal dan riwayat P5M" /> : !detail ? <div className="rounded-lg border p-5 text-sm text-muted-foreground">Belum ada jadwal P5M yang dipublikasikan untuk tanggal {date}.</div> : <>
       {detail.notes && <p className="text-sm text-muted-foreground">{detail.notes}</p>}
-      <form noValidate onSubmit={submit} className="space-y-4">
+      {selectedShiftLock ? <section className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-amber-950">
+        <h2 className="font-semibold">Laporan P5M sudah dibuat</h2>
+        <p className="mt-1 text-sm">Sudah diisi oleh <b>{selectedShiftLock.supervisorName}</b></p>
+        <p className="text-sm">NIK: {selectedShiftLock.nik ?? "—"}</p>
+        <p className="text-sm">Waktu pengisian: {new Date(selectedShiftLock.submittedAt).toLocaleString("id-ID")}</p>
+        <p className="mt-1 text-sm">Tema: {selectedShiftLock.actualTitle || "Tema aktual belum tersedia"}</p>
+      </section> : <form noValidate onSubmit={submit} className="space-y-4">
         {detail.items.map((item,index)=><section key={item.id} className={`space-y-3 rounded-xl border p-3 shadow-sm transition-colors sm:rounded-2xl sm:p-5 ${items[item.id]?.isCompliant === false ? "border-rose-200 bg-rose-50/60" : "border-emerald-200 bg-emerald-50/40"}`}>
           <div><p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Tema Plan</p><p className="font-medium">{index+1}. {item.activityTitle}</p>{item.activityDetail&&<p className="mt-1 text-sm text-muted-foreground">{item.activityDetail}</p>}</div>
           <div className="space-y-2"><p className="text-sm font-medium">Status pelaksanaan tema</p><div className="flex flex-wrap gap-4 text-sm">
@@ -204,10 +260,34 @@ export default function P5M() {
         <section className="space-y-3 rounded-xl border border-slate-200 bg-slate-50/80 p-3 shadow-sm sm:rounded-2xl sm:p-5"><div className="space-y-1"><label className="text-sm font-medium">Catatan Umum <span className="text-muted-foreground">(Opsional)</span></label><Input value={notes} onChange={e=>setNotes(e.target.value)} placeholder="Catatan umum (opsional)"/></div></section>
         </>
         {error&&<p role="alert" className="text-sm text-destructive">{error}</p>}
-        {selectedShiftLock && <div role="alert" className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950 dark:border-amber-900 dark:bg-amber-950/30 dark:text-amber-100"><b>Laporan untuk tanggal dan shift ini sudah dibuat.</b><p className="mt-1">{selectedShiftLock.supervisorName} · NIK {selectedShiftLock.nik ?? "-"} · {new Date(selectedShiftLock.submittedAt).toLocaleString("id-ID")}</p><p className="mt-1">Tema: {selectedShiftLock.actualTitle || "Tema aktual belum tersedia"}</p></div>}
-        <Button type="submit" className="h-11 w-full bg-blue-600 hover:bg-blue-700" disabled={submitting || Boolean(selectedShiftLock)}>{submitting?"Mengirim...":"Kirim Laporan P5M"}</Button>
-      </form>
+        <Button type="submit" className="h-11 w-full bg-blue-600 hover:bg-blue-700" disabled={submitting}>{submitting?"Mengirim...":"Kirim Laporan P5M"}</Button>
+      </form>}
     </>}
+    {role === "admin" && <section className="space-y-3 rounded-xl border bg-card p-4">
+      <div>
+        <h2 className="font-semibold">Permintaan Koreksi Penanggung Jawab P5M</h2>
+        <p className="text-xs text-muted-foreground">Periksa alasan Pengawas. Penolakan wajib disertai catatan; persetujuan harus menentukan penanggung jawab baru.</p>
+      </div>
+      {reviewData.requests.length === 0 ? <p className="rounded-lg bg-muted/30 p-4 text-sm text-muted-foreground">Tidak ada permintaan koreksi yang menunggu review.</p> : reviewData.requests.map(request => {
+        const assignment = reviewAssignments[request.id] ?? { supervisorUserId: request.currentSupervisorUserId, shift: request.currentShift };
+        return <article key={request.id} className="space-y-3 rounded-lg border p-3">
+          <div className="flex flex-wrap items-start justify-between gap-2">
+            <div><p className="font-semibold">{request.requesterName || "Pengawas"} · {request.requesterNik}</p><p className="text-xs text-muted-foreground">{new Date(request.eventDate + "T00:00:00").toLocaleDateString("id-ID")} · {request.currentShift === "DAY" ? "Shift 1" : request.currentShift === "MOBILE" ? "Tim Mobile" : "Shift 2"}</p></div>
+            <span className="rounded-full bg-amber-100 px-2 py-1 text-xs font-semibold text-amber-800">Menunggu Review</span>
+          </div>
+          <div className="rounded-md bg-muted/30 p-3 text-sm"><p className="text-xs font-semibold uppercase text-muted-foreground">Alasan koreksi</p><p className="mt-1">{request.reason}</p></div>
+          <label className="block space-y-1 text-sm"><span className="font-medium">Catatan review</span><textarea className="min-h-16 w-full rounded-md border bg-background p-2" value={reviewNotes[request.id] ?? ""} onChange={event => setReviewNotes(current => ({ ...current, [request.id]: event.target.value }))} placeholder="Wajib diisi jika permintaan ditolak..." maxLength={1000}/></label>
+          <div className="grid gap-2 sm:grid-cols-2">
+            <label className="space-y-1 text-sm"><span className="font-medium">Pengawas baru (untuk persetujuan)</span><select className="h-10 w-full rounded-md border bg-background px-2" value={assignment.supervisorUserId} onChange={event => setReviewAssignments(current => ({ ...current, [request.id]: { ...assignment, supervisorUserId: event.target.value } }))}>{reviewData.supervisors.map(person => <option key={person.id} value={person.id}>{person.name || person.nik} · {person.nik}</option>)}</select></label>
+            <label className="space-y-1 text-sm"><span className="font-medium">Shift/tim baru</span><select className="h-10 w-full rounded-md border bg-background px-2" value={assignment.shift} onChange={event => setReviewAssignments(current => ({ ...current, [request.id]: { ...assignment, shift: event.target.value as "DAY" | "NIGHT" | "MOBILE" } }))}><option value="DAY">Shift 1</option><option value="MOBILE">Tim Mobile</option><option value="NIGHT">Shift 2</option></select></label>
+          </div>
+          <div className="flex flex-wrap justify-end gap-2">
+            <Button type="button" variant="outline" disabled={reviewingCorrectionId === request.id} onClick={() => void reviewResponsibilityCorrection(request.id, "REJECTED")}>Tolak</Button>
+            <Button type="button" disabled={reviewingCorrectionId === request.id} onClick={() => void reviewResponsibilityCorrection(request.id, "APPROVED")}>{reviewingCorrectionId === request.id ? "Memproses..." : "Setujui"}</Button>
+          </div>
+        </article>;
+      })}
+    </section>}
     {role === "supervisor" && <section className="space-y-3 rounded-xl border bg-card p-4">
       <div><h2 className="font-semibold">Koreksi Penanggung Jawab P5M</h2><p className="text-xs text-muted-foreground">Pengawas dapat mengajukan koreksi dengan alasan. Perubahan hanya dilakukan HSE/Admin.</p></div>
       {correctionRequests.length > 0 && <div className="space-y-2"><h3 className="text-sm font-semibold">Status permintaan koreksi sebelumnya</h3>{correctionRequests.map(request => <div key={request.id} className="rounded-lg border bg-muted/20 p-3 text-sm"><div className="flex flex-wrap justify-between gap-2"><b>{request.currentShift === "DAY" ? "Shift 1" : request.currentShift === "MOBILE" ? "Tim Mobile" : "Shift 2"}</b><span className="font-semibold">{request.status === "PENDING" ? "Menunggu HSE/Admin" : request.status === "APPROVED" ? "Disetujui" : "Ditolak"}</span></div><p className="mt-1">{request.reason}</p>{request.reviewNote && <p className="mt-1 text-xs text-muted-foreground">Catatan: {request.reviewNote}</p>}</div>)}</div>}
