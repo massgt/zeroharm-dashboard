@@ -263,31 +263,6 @@ export default function P5M() {
         <Button type="submit" className="h-11 w-full bg-blue-600 hover:bg-blue-700" disabled={submitting}>{submitting?"Mengirim...":"Kirim Laporan P5M"}</Button>
       </form>}
     </>}
-    {role === "admin" && <section className="space-y-3 rounded-xl border bg-card p-4">
-      <div>
-        <h2 className="font-semibold">Permintaan Koreksi Penanggung Jawab P5M</h2>
-        <p className="text-xs text-muted-foreground">Periksa alasan Pengawas. Penolakan wajib disertai catatan; persetujuan harus menentukan penanggung jawab baru.</p>
-      </div>
-      {reviewData.requests.length === 0 ? <p className="rounded-lg bg-muted/30 p-4 text-sm text-muted-foreground">Tidak ada permintaan koreksi yang menunggu review.</p> : reviewData.requests.map(request => {
-        const assignment = reviewAssignments[request.id] ?? { supervisorUserId: request.currentSupervisorUserId, shift: request.currentShift };
-        return <article key={request.id} className="space-y-3 rounded-lg border p-3">
-          <div className="flex flex-wrap items-start justify-between gap-2">
-            <div><p className="font-semibold">{request.requesterName || "Pengawas"} · {request.requesterNik}</p><p className="text-xs text-muted-foreground">{new Date(request.eventDate + "T00:00:00").toLocaleDateString("id-ID")} · {request.currentShift === "DAY" ? "Shift 1" : request.currentShift === "MOBILE" ? "Tim Mobile" : "Shift 2"}</p></div>
-            <span className="rounded-full bg-amber-100 px-2 py-1 text-xs font-semibold text-amber-800">Menunggu Review</span>
-          </div>
-          <div className="rounded-md bg-muted/30 p-3 text-sm"><p className="text-xs font-semibold uppercase text-muted-foreground">Alasan koreksi</p><p className="mt-1">{request.reason}</p></div>
-          <label className="block space-y-1 text-sm"><span className="font-medium">Catatan review</span><textarea className="min-h-16 w-full rounded-md border bg-background p-2" value={reviewNotes[request.id] ?? ""} onChange={event => setReviewNotes(current => ({ ...current, [request.id]: event.target.value }))} placeholder="Wajib diisi jika permintaan ditolak..." maxLength={1000}/></label>
-          <div className="grid gap-2 sm:grid-cols-2">
-            <label className="space-y-1 text-sm"><span className="font-medium">Pengawas baru (untuk persetujuan)</span><select className="h-10 w-full rounded-md border bg-background px-2" value={assignment.supervisorUserId} onChange={event => setReviewAssignments(current => ({ ...current, [request.id]: { ...assignment, supervisorUserId: event.target.value } }))}>{reviewData.supervisors.map(person => <option key={person.id} value={person.id}>{person.name || person.nik} · {person.nik}</option>)}</select></label>
-            <label className="space-y-1 text-sm"><span className="font-medium">Shift/tim baru</span><select className="h-10 w-full rounded-md border bg-background px-2" value={assignment.shift} onChange={event => setReviewAssignments(current => ({ ...current, [request.id]: { ...assignment, shift: event.target.value as "DAY" | "NIGHT" | "MOBILE" } }))}><option value="DAY">Shift 1</option><option value="MOBILE">Tim Mobile</option><option value="NIGHT">Shift 2</option></select></label>
-          </div>
-          <div className="flex flex-wrap justify-end gap-2">
-            <Button type="button" variant="outline" disabled={reviewingCorrectionId === request.id} onClick={() => void reviewResponsibilityCorrection(request.id, "REJECTED")}>Tolak</Button>
-            <Button type="button" disabled={reviewingCorrectionId === request.id} onClick={() => void reviewResponsibilityCorrection(request.id, "APPROVED")}>{reviewingCorrectionId === request.id ? "Memproses..." : "Setujui"}</Button>
-          </div>
-        </article>;
-      })}
-    </section>}
     {role === "supervisor" && <section className="space-y-3 rounded-xl border bg-card p-4">
       <div><h2 className="font-semibold">Koreksi Penanggung Jawab P5M</h2><p className="text-xs text-muted-foreground">Pengawas dapat mengajukan koreksi dengan alasan. Perubahan hanya dilakukan HSE/Admin.</p></div>
       {correctionRequests.length > 0 && <div className="space-y-2"><h3 className="text-sm font-semibold">Status permintaan koreksi sebelumnya</h3>{correctionRequests.map(request => <div key={request.id} className="rounded-lg border bg-muted/20 p-3 text-sm"><div className="flex flex-wrap justify-between gap-2"><b>{request.currentShift === "DAY" ? "Shift 1" : request.currentShift === "MOBILE" ? "Tim Mobile" : "Shift 2"}</b><span className="font-semibold">{request.status === "PENDING" ? "Menunggu HSE/Admin" : request.status === "APPROVED" ? "Disetujui" : "Ditolak"}</span></div><p className="mt-1">{request.reason}</p>{request.reviewNote && <p className="mt-1 text-xs text-muted-foreground">Catatan: {request.reviewNote}</p>}</div>)}</div>}
