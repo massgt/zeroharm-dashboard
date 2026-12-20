@@ -48,6 +48,14 @@ export default function P5MCorrectionRequest() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [feedback, setFeedback] = useState("");
+  const [assignmentPage, setAssignmentPage] = useState(1);
+  const [historyPage, setHistoryPage] = useState(1);
+  const assignmentPageSize = 5;
+  const historyPageSize = 10;
+  const assignmentPageCount = Math.max(1, Math.ceil(assignments.length / assignmentPageSize));
+  const historyPageCount = Math.max(1, Math.ceil(requests.length / historyPageSize));
+  const visibleAssignments = assignments.slice((assignmentPage - 1) * assignmentPageSize, assignmentPage * assignmentPageSize);
+  const visibleRequests = requests.slice((historyPage - 1) * historyPageSize, historyPage * historyPageSize);
 
   async function loadRequests() {
     setLoading(true);
@@ -65,6 +73,8 @@ export default function P5MCorrectionRequest() {
       ]);
       setRequests(requestRows);
       setAssignments(assignmentRows);
+      setAssignmentPage(1);
+      setHistoryPage(1);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Gagal memuat data pengajuan koreksi P5M.");
     } finally {
@@ -107,6 +117,7 @@ export default function P5MCorrectionRequest() {
         credentials: "include",
       });
       setRequests(current => [created, ...current]);
+      setHistoryPage(1);
       setReasons(current => ({ ...current, [key]: "" }));
       setExpandedKey("");
       setFeedback("Pengajuan koreksi berhasil dikirim dan menunggu review HSE/Admin.");
@@ -145,7 +156,7 @@ export default function P5MCorrectionRequest() {
       {loading ? <div className="rounded-xl border p-8 text-center text-sm text-muted-foreground">Memuat penugasan P5M...</div> :
         assignments.length === 0 ? <div className="rounded-xl border border-dashed p-8 text-center"><ClipboardList className="mx-auto h-8 w-8 text-muted-foreground"/><p className="mt-2 text-sm text-muted-foreground">Belum ada penugasan P5M yang dapat dikoreksi.</p></div> :
         <div className="overflow-hidden rounded-xl border bg-card">
-          {assignments.map((assignment, index) => {
+          {visibleAssignments.map((assignment, index) => {
             const key = assignment.p5mSubmissionId + ":" + assignment.shift;
             const latestRequest = latestRequestFor(assignment);
             const isPending = latestRequest?.status === "PENDING";
@@ -177,11 +188,27 @@ export default function P5MCorrectionRequest() {
           })}
         </div>
       }
+      {assignments.length > assignmentPageSize && <div className="flex items-center justify-between gap-3 text-sm">
+        <span className="text-muted-foreground">Menampilkan {(assignmentPage - 1) * assignmentPageSize + 1}–{Math.min(assignmentPage * assignmentPageSize, assignments.length)} dari {assignments.length} penugasan</span>
+        <div className="flex items-center gap-2">
+          <Button type="button" size="sm" variant="outline" disabled={assignmentPage === 1} onClick={() => setAssignmentPage(page => Math.max(1, page - 1))}>Sebelumnya</Button>
+          <span className="tabular-nums">{assignmentPage} / {assignmentPageCount}</span>
+          <Button type="button" size="sm" variant="outline" disabled={assignmentPage === assignmentPageCount} onClick={() => setAssignmentPage(page => Math.min(assignmentPageCount, page + 1))}>Berikutnya</Button>
+        </div>
+      </div>}
     </section>
 
     {requests.length > 0 && <details className="rounded-xl border bg-card">
       <summary className="cursor-pointer px-4 py-3 text-sm font-semibold">Riwayat seluruh pengajuan ({requests.length})</summary>
-      <div className="overflow-x-auto border-t"><table className="w-full min-w-[620px] text-sm"><thead className="bg-muted/50"><tr><th className="p-3 text-left">Tanggal pengajuan</th><th className="p-3 text-left">Shift</th><th className="p-3 text-left">Alasan</th><th className="p-3 text-left">Status</th><th className="p-3 text-left">Catatan review</th></tr></thead><tbody>{requests.map(request => <tr key={request.id} className="border-t"><td className="p-3">{request.createdAt ? new Date(request.createdAt).toLocaleString("id-ID") : "—"}</td><td className="p-3">{shiftLabel(request.currentShift)}</td><td className="p-3">{request.reason}</td><td className="p-3">{statusLabel(request.status)}</td><td className="p-3">{request.reviewNote || "—"}</td></tr>)}</tbody></table></div>
+      <div className="overflow-x-auto border-t"><table className="w-full min-w-[620px] text-sm"><thead className="bg-muted/50"><tr><th className="p-3 text-left">Tanggal pengajuan</th><th className="p-3 text-left">Shift</th><th className="p-3 text-left">Alasan</th><th className="p-3 text-left">Status</th><th className="p-3 text-left">Catatan review</th></tr></thead><tbody>{visibleRequests.map(request => <tr key={request.id} className="border-t"><td className="p-3">{request.createdAt ? new Date(request.createdAt).toLocaleString("id-ID") : "—"}</td><td className="p-3">{shiftLabel(request.currentShift)}</td><td className="p-3">{request.reason}</td><td className="p-3">{statusLabel(request.status)}</td><td className="p-3">{request.reviewNote || "—"}</td></tr>)}</tbody></table></div>
+      {requests.length > historyPageSize && <div className="flex flex-wrap items-center justify-between gap-3 border-t px-3 py-3 text-sm">
+        <span className="text-muted-foreground">Menampilkan {(historyPage - 1) * historyPageSize + 1}–{Math.min(historyPage * historyPageSize, requests.length)} dari {requests.length} pengajuan</span>
+        <div className="flex items-center gap-2">
+          <Button type="button" size="sm" variant="outline" disabled={historyPage === 1} onClick={() => setHistoryPage(page => Math.max(1, page - 1))}>Sebelumnya</Button>
+          <span className="tabular-nums">{historyPage} / {historyPageCount}</span>
+          <Button type="button" size="sm" variant="outline" disabled={historyPage === historyPageCount} onClick={() => setHistoryPage(page => Math.min(historyPageCount, page + 1))}>Berikutnya</Button>
+        </div>
+      </div>}
     </details>}
   </main>;
 }
