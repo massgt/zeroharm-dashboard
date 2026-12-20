@@ -9,6 +9,7 @@ type CorrectionRequest = {
   id: string;
   p5mSubmissionId: string;
   currentShift: Shift;
+  newShift?: Shift | null;
   reason: string;
   status: "PENDING" | "APPROVED" | "REJECTED";
   reviewNote?: string | null;
@@ -90,7 +91,9 @@ export default function P5MCorrectionRequest() {
   function latestRequestFor(assignment: CorrectionAssignment) {
     return requests.find(request =>
       request.p5mSubmissionId === assignment.p5mSubmissionId &&
-      request.currentShift === assignment.shift
+      (request.status === "APPROVED"
+        ? request.newShift === assignment.shift
+        : request.currentShift === assignment.shift)
     );
   }
 
@@ -200,7 +203,7 @@ export default function P5MCorrectionRequest() {
 
     {requests.length > 0 && <details className="rounded-xl border bg-card">
       <summary className="cursor-pointer px-4 py-3 text-sm font-semibold">Riwayat seluruh pengajuan ({requests.length})</summary>
-      <div className="overflow-x-auto border-t"><table className="w-full min-w-[620px] text-sm"><thead className="bg-muted/50"><tr><th className="p-3 text-left">Tanggal pengajuan</th><th className="p-3 text-left">Shift</th><th className="p-3 text-left">Alasan</th><th className="p-3 text-left">Status</th><th className="p-3 text-left">Catatan review</th></tr></thead><tbody>{visibleRequests.map(request => <tr key={request.id} className="border-t"><td className="p-3">{request.createdAt ? new Date(request.createdAt).toLocaleString("id-ID") : "—"}</td><td className="p-3">{shiftLabel(request.currentShift)}</td><td className="p-3">{request.reason}</td><td className="p-3">{statusLabel(request.status)}</td><td className="p-3">{request.reviewNote || "—"}</td></tr>)}</tbody></table></div>
+      <div className="overflow-x-auto border-t"><table className="w-full min-w-[620px] text-sm"><thead className="bg-muted/50"><tr><th className="p-3 text-left">Tanggal pengajuan</th><th className="p-3 text-left">Shift</th><th className="p-3 text-left">Alasan</th><th className="p-3 text-left">Status</th><th className="p-3 text-left">Catatan review</th></tr></thead><tbody>{visibleRequests.map(request => <tr key={request.id} className="border-t"><td className="p-3">{request.createdAt ? new Date(request.createdAt).toLocaleString("id-ID") : "—"}</td><td className="p-3">{request.newShift && request.newShift !== request.currentShift ? shiftLabel(request.currentShift) + " → " + shiftLabel(request.newShift) : shiftLabel(request.currentShift)}</td><td className="p-3">{request.reason}</td><td className="p-3">{statusLabel(request.status)}</td><td className="p-3">{request.reviewNote || "—"}</td></tr>)}</tbody></table></div>
       {requests.length > historyPageSize && <div className="flex flex-wrap items-center justify-between gap-3 border-t px-3 py-3 text-sm">
         <span className="text-muted-foreground">Menampilkan {(historyPage - 1) * historyPageSize + 1}–{Math.min(historyPage * historyPageSize, requests.length)} dari {requests.length} pengajuan</span>
         <div className="flex items-center gap-2">
