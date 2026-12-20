@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { customFetch } from "@/api-client/custom-fetch";
 import { useAuth } from "@/auth/auth-context";
 import { Button } from "@/components/ui/button";
-import { ClipboardList, RefreshCw } from "lucide-react";
+import { ClipboardList, RefreshCw, ChevronDown, ChevronUp } from "lucide-react";
 
 type Shift = "DAY" | "NIGHT" | "MOBILE";
 type CorrectionRequest = {
@@ -24,11 +24,26 @@ type CorrectionAssignment = {
 const shiftLabel = (shift: Shift) =>
   shift === "DAY" ? "Shift 1" : shift === "MOBILE" ? "Tim Mobile" : "Shift 2";
 
+const statusLabel = (status?: CorrectionRequest["status"]) => {
+  if (status === "PENDING") return "Menunggu review";
+  if (status === "APPROVED") return "Disetujui";
+  if (status === "REJECTED") return "Ditolak";
+  return "Belum diajukan";
+};
+
+const statusClass = (status?: CorrectionRequest["status"]) => {
+  if (status === "PENDING") return "bg-amber-100 text-amber-800";
+  if (status === "APPROVED") return "bg-emerald-100 text-emerald-800";
+  if (status === "REJECTED") return "bg-rose-100 text-rose-800";
+  return "bg-muted text-muted-foreground";
+};
+
 export default function P5MCorrectionRequest() {
   const { role, isAuthenticated } = useAuth();
   const [requests, setRequests] = useState<CorrectionRequest[]>([]);
   const [assignments, setAssignments] = useState<CorrectionAssignment[]>([]);
   const [reasons, setReasons] = useState<Record<string, string>>({});
+  const [expandedKey, setExpandedKey] = useState("");
   const [submittingId, setSubmittingId] = useState("");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -62,6 +77,13 @@ export default function P5MCorrectionRequest() {
     else setLoading(false);
   }, [isAuthenticated, role]);
 
+  function latestRequestFor(assignment: CorrectionAssignment) {
+    return requests.find(request =>
+      request.p5mSubmissionId === assignment.p5mSubmissionId &&
+      request.currentShift === assignment.shift
+    );
+  }
+
   async function submitRequest(assignment: CorrectionAssignment) {
     const key = assignment.p5mSubmissionId + ":" + assignment.shift;
     const reason = (reasons[key] ?? "").trim();
@@ -86,6 +108,7 @@ export default function P5MCorrectionRequest() {
       });
       setRequests(current => [created, ...current]);
       setReasons(current => ({ ...current, [key]: "" }));
+      setExpandedKey("");
       setFeedback("Pengajuan koreksi berhasil dikirim dan menunggu review HSE/Admin.");
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Gagal mengajukan koreksi penanggung jawab.");
@@ -97,13 +120,6 @@ export default function P5MCorrectionRequest() {
   if (!isAuthenticated || role !== "supervisor") {
     return <div className="rounded-xl border p-6 text-sm">Halaman ini khusus untuk akun Pengawas.</div>;
   }
-
-  const pendingRequest = (assignment: CorrectionAssignment) =>
-    requests.find(request =>
-      request.p5mSubmissionId === assignment.p5mSubmissionId &&
-      request.currentShift === assignment.shift &&
-      request.status === "PENDING"
-    );
 
   return <main className="mx-auto w-full max-w-5xl space-y-5 px-3 pb-6 sm:px-5">
     <header className="rounded-2xl bg-gradient-to-r from-slate-950 via-blue-950 to-indigo-800 p-5 text-white shadow-lg sm:p-7">
@@ -117,33 +133,55 @@ export default function P5MCorrectionRequest() {
       </div>
     </header>
 
-    <div className="flex flex-wrap items-center justify-between gap-3">
-      <div><h2 className="font-semibold">Penugasan P5M saya</h2><p className="text-sm text-muted-foreground">Pilih penugasan yang perlu dikoreksi.</p></div>
-      <Button type="button" variant="outline" size="sm" onClick={() => void loadRequests()} disabled={loading}><RefreshCw className="mr-2 h-4 w-4"/>Muat ulang</Button>
-    </div>
+    <section className="space-y-3">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div><h2 className="font-semibold">Daftar penugasan P5M</h2><p className="text-sm text-muted-foreground">Pilih penugasan yang perlu dikoreksi. Form hanya dibuka saat diperlukan.</p></div>
+        <Button type="button" variant="outline" size="sm" onClick={() => void loadRequests()} disabled={loading}><RefreshCw className="mr-2 h-4 w-4"/>Muat ulang</Button>
+      </div>
 
-    {error && <p role="alert" className="rounded-lg border border-rose-200 bg-rose-50 p-3 text-sm text-rose-800">{error}</p>}
-    {feedback && <p role="status" className="rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800">{feedback}</p>}
+      {error && <p role="alert" className="rounded-lg border border-rose-200 bg-rose-50 p-3 text-sm text-rose-800">{error}</p>}
+      {feedback && <p role="status" className="rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800">{feedback}</p>}
 
-    {loading ? <div className="rounded-xl border p-8 text-center text-sm text-muted-foreground">Memuat penugasan P5M...</div> :
-      assignments.length === 0 ? <div className="rounded-xl border border-dashed p-10 text-center"><ClipboardList className="mx-auto h-9 w-9 text-muted-foreground"/><h2 className="mt-3 font-semibold">Belum ada penugasan yang dapat dikoreksi</h2><p className="mt-1 text-sm text-muted-foreground">Penugasan P5M yang menjadi tanggung jawab Anda akan tampil di sini.</p></div> :
-      <div className="space-y-3">{assignments.map(assignment => {
-        const key = assignment.p5mSubmissionId + ":" + assignment.shift;
-        const request = pendingRequest(assignment);
-        const latestRequest = requests.find(row => row.p5mSubmissionId === assignment.p5mSubmissionId && row.currentShift === assignment.shift);
-        return <article key={key} className="space-y-3 rounded-xl border bg-card p-4 shadow-sm">
-          <div className="flex flex-wrap items-start justify-between gap-2">
-            <div><h3 className="font-semibold">{new Date(assignment.eventDate + "T00:00:00").toLocaleDateString("id-ID", { day: "2-digit", month: "long", year: "numeric" })} · {shiftLabel(assignment.shift)}</h3><p className="text-xs text-muted-foreground">Penanggung jawab saat ini adalah akun Anda.</p></div>
-            {request && <span className="rounded-full bg-amber-100 px-3 py-1 text-xs font-semibold text-amber-800">Menunggu HSE/Admin</span>}
-            {!request && latestRequest?.status === "REJECTED" && <span className="rounded-full bg-rose-100 px-3 py-1 text-xs font-semibold text-rose-800">Ditolak</span>}
-            {!request && latestRequest?.status === "APPROVED" && <span className="rounded-full bg-emerald-100 px-3 py-1 text-xs font-semibold text-emerald-800">Disetujui</span>}
-          </div>
-          {request ? <div className="rounded-lg bg-muted/40 p-3 text-sm"><p>Alasan: {request.reason}</p><p className="mt-1 text-muted-foreground">Permintaan sedang menunggu review HSE/Admin.</p></div> :
-            <><textarea className="min-h-20 w-full rounded-md border bg-background p-3 text-sm text-foreground" value={reasons[key] ?? ""} onChange={event => setReasons(current => ({ ...current, [key]: event.target.value }))} placeholder="Jelaskan alasan koreksi penanggung jawab..." maxLength={1000}/><div className="flex justify-end"><Button type="button" variant="outline" disabled={submittingId === key} onClick={() => void submitRequest(assignment)}>{submittingId === key ? "Mengirim..." : latestRequest?.status === "REJECTED" ? "Ajukan Ulang Koreksi" : "Ajukan Koreksi"}</Button></div></>}
-          {latestRequest?.reviewNote && <div className="rounded-lg border bg-muted/20 p-3 text-sm"><p className="text-xs font-semibold uppercase text-muted-foreground">Catatan HSE/Admin</p><p className="mt-1">{latestRequest.reviewNote}</p></div>}
-        </article>;
-      })}</div>
-    }
-    {requests.length > 0 && <section className="space-y-3"><h2 className="font-semibold">Riwayat pengajuan koreksi</h2><div className="overflow-x-auto rounded-xl border"><table className="w-full min-w-[620px] text-sm"><thead className="bg-muted/50"><tr><th className="p-3 text-left">Tanggal pengajuan</th><th className="p-3 text-left">Shift</th><th className="p-3 text-left">Alasan</th><th className="p-3 text-left">Status</th><th className="p-3 text-left">Catatan review</th></tr></thead><tbody>{requests.map(request => <tr key={request.id} className="border-t"><td className="p-3">{request.createdAt ? new Date(request.createdAt).toLocaleString("id-ID") : "—"}</td><td className="p-3">{shiftLabel(request.currentShift)}</td><td className="p-3">{request.reason}</td><td className="p-3">{request.status === "PENDING" ? "Menunggu HSE/Admin" : request.status === "APPROVED" ? "Disetujui" : "Ditolak"}</td><td className="p-3">{request.reviewNote || "—"}</td></tr>)}</tbody></table></div></section>}
+      {loading ? <div className="rounded-xl border p-8 text-center text-sm text-muted-foreground">Memuat penugasan P5M...</div> :
+        assignments.length === 0 ? <div className="rounded-xl border border-dashed p-8 text-center"><ClipboardList className="mx-auto h-8 w-8 text-muted-foreground"/><p className="mt-2 text-sm text-muted-foreground">Belum ada penugasan P5M yang dapat dikoreksi.</p></div> :
+        <div className="overflow-hidden rounded-xl border bg-card">
+          {assignments.map((assignment, index) => {
+            const key = assignment.p5mSubmissionId + ":" + assignment.shift;
+            const latestRequest = latestRequestFor(assignment);
+            const isPending = latestRequest?.status === "PENDING";
+            const isExpanded = expandedKey === key;
+            return <div key={key} className={index > 0 ? "border-t" : ""}>
+              <div className="flex flex-col gap-3 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+                <div className="min-w-0 space-y-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="font-semibold">{new Date(assignment.eventDate + "T00:00:00").toLocaleDateString("id-ID", { day: "2-digit", month: "long", year: "numeric" })}</span>
+                    <span className="text-muted-foreground">·</span>
+                    <span className="text-sm">{shiftLabel(assignment.shift)}</span>
+                    <span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${statusClass(latestRequest?.status)}`}>{statusLabel(latestRequest?.status)}</span>
+                  </div>
+                  {latestRequest && <p className="text-sm text-muted-foreground">Alasan: {latestRequest.reason}</p>}
+                  {latestRequest?.reviewNote && <p className="text-sm text-rose-700">Catatan HSE/Admin: {latestRequest.reviewNote}</p>}
+                  {isPending && <p className="text-xs text-muted-foreground">Pengajuan sedang diperiksa HSE/Admin.</p>}
+                </div>
+                {!isPending && <Button type="button" size="sm" variant="outline" onClick={() => { setError(""); setExpandedKey(isExpanded ? "" : key); }}>
+                  {isExpanded ? "Tutup" : latestRequest?.status === "REJECTED" ? "Ajukan Ulang" : "Ajukan Koreksi"}
+                  {isExpanded ? <ChevronUp className="ml-2 h-4 w-4"/> : <ChevronDown className="ml-2 h-4 w-4"/>}
+                </Button>}
+              </div>
+              {isExpanded && !isPending && <div className="space-y-2 border-t bg-muted/20 px-4 py-3">
+                <label className="text-sm font-medium" htmlFor={`reason-${key}`}>Alasan koreksi</label>
+                <textarea id={`reason-${key}`} className="min-h-20 w-full rounded-md border bg-background p-3 text-sm text-foreground" value={reasons[key] ?? ""} onChange={event => setReasons(current => ({ ...current, [key]: event.target.value }))} placeholder="Jelaskan alasan koreksi penanggung jawab..." maxLength={1000}/>
+                <div className="flex justify-end"><Button type="button" size="sm" disabled={submittingId === key} onClick={() => void submitRequest(assignment)}>{submittingId === key ? "Mengirim..." : "Kirim Pengajuan"}</Button></div>
+              </div>}
+            </div>;
+          })}
+        </div>
+      }
+    </section>
+
+    {requests.length > 0 && <details className="rounded-xl border bg-card">
+      <summary className="cursor-pointer px-4 py-3 text-sm font-semibold">Riwayat seluruh pengajuan ({requests.length})</summary>
+      <div className="overflow-x-auto border-t"><table className="w-full min-w-[620px] text-sm"><thead className="bg-muted/50"><tr><th className="p-3 text-left">Tanggal pengajuan</th><th className="p-3 text-left">Shift</th><th className="p-3 text-left">Alasan</th><th className="p-3 text-left">Status</th><th className="p-3 text-left">Catatan review</th></tr></thead><tbody>{requests.map(request => <tr key={request.id} className="border-t"><td className="p-3">{request.createdAt ? new Date(request.createdAt).toLocaleString("id-ID") : "—"}</td><td className="p-3">{shiftLabel(request.currentShift)}</td><td className="p-3">{request.reason}</td><td className="p-3">{statusLabel(request.status)}</td><td className="p-3">{request.reviewNote || "—"}</td></tr>)}</tbody></table></div>
+    </details>}
   </main>;
 }
