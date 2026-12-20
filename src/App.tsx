@@ -13,6 +13,7 @@ import Summary from "@/pages/summary";
 import SafetyCampaign from "@/pages/safety-campaign";
 import Sosialisasi from "@/pages/sosialisasi";
 import SafetyTalk from "@/pages/safety-talk";
+import SafetyTalkPostTest from "@/pages/safety-talk-post-test";
 import Login from "@/pages/login";
 import FTW from "@/pages/ftw";
 import FTWMonitoring from "@/pages/ftw-monitoring";
@@ -80,6 +81,7 @@ function Router() {
       <Route path="/safety-campaign" component={SafetyCampaign} />
       <Route path="/sosialisasi" component={Sosialisasi} />
       <Route path="/safety-talk" component={SafetyTalk} />
+      <Route path="/safety-talk-post-test" component={SafetyTalkPostTest} />
       <Route component={NotFound} />
     </Switch>
   );
