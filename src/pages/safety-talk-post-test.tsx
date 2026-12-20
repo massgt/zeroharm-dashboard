@@ -46,6 +46,20 @@ export default function SafetyTalkPostTest() {
   const [testLoading, setTestLoading] = useState(false);
 
   const selectedAgenda = agendas.find(item => item.id === selectedAgendaId) ?? null;
+
+  useEffect(() => {
+    if (!selectedAgenda || selectedAgenda.status !== "DRAFT") return;
+    let active = true;
+    customFetch<{ questions: Array<Question & { id: string; sequenceNo: number; weight: string }> }>("/api/safety-talk-post-test/agendas/" + selectedAgenda.id + "/manage-questions", { responseType: "json", credentials: "include" })
+      .then(response => {
+        if (active && response.questions.length) {
+          setQuestions(response.questions.map(question => ({ questionText: question.questionText, options: question.options, correctOptionKey: question.correctOptionKey, weight: Number(question.weight) })));
+        } else if (active) setQuestions([emptyQuestion(), emptyQuestion(), emptyQuestion(), emptyQuestion(), emptyQuestion()]);
+      })
+      .catch(() => { if (active) setQuestions([emptyQuestion(), emptyQuestion(), emptyQuestion(), emptyQuestion(), emptyQuestion()]); });
+    return () => { active = false; };
+  }, [selectedAgendaId, selectedAgenda?.status]);
+
   const publishedAgendas = useMemo(() => agendas.filter(item => item.status === "PUBLISHED"), [agendas]);
 
   async function loadAgendas() {
