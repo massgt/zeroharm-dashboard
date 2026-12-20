@@ -39,6 +39,10 @@ export function Layout({ children }: { children: React.ReactNode }) {
 	const [notificationsOpen, setNotificationsOpen] = useState(false);
 	const [notifications, setNotifications] = useState<UserNotification[]>([]);
 	const [notificationsLoading, setNotificationsLoading] = useState(false);
+	const [notificationPage, setNotificationPage] = useState(1);
+	const notificationPageSize = 7;
+	const notificationPageCount = Math.max(1, Math.ceil(notifications.length / notificationPageSize));
+	const visibleNotifications = notifications.slice((notificationPage - 1) * notificationPageSize, notificationPage * notificationPageSize);
 	const notificationMenuRef = useRef<HTMLDivElement>(null);
 	const settingsMenuRef = useRef<HTMLDivElement>(null);
 	const profileMenuRef = useRef<HTMLDivElement>(null);
@@ -83,6 +87,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
 		try {
 			const rows = await customFetch<UserNotification[]>("/api/notifications/mine", { responseType: "json", credentials: "include" });
 			setNotifications(rows);
+			setNotificationPage(1);
 		} catch (error) {
 			toast({ title: "Notifikasi belum dapat dimuat", description: error instanceof Error ? error.message : "Terjadi kesalahan.", variant: "destructive" });
 		} finally { setNotificationsLoading(false); }
@@ -93,7 +98,10 @@ export function Layout({ children }: { children: React.ReactNode }) {
 		const refreshNotifications = async () => {
 			try {
 				const rows = await customFetch<UserNotification[]>("/api/notifications/mine", { responseType: "json", credentials: "include" });
-				if (active) setNotifications(rows);
+				if (active) {
+					setNotifications(rows);
+					setNotificationPage(page => Math.min(page, Math.max(1, Math.ceil(rows.length / notificationPageSize))));
+				}
 			} catch { /* Notification polling must not interrupt the main dashboard. */ }
 		};
 		void refreshNotifications();
@@ -653,7 +661,14 @@ ${sidebarOpen ? "translate-x-0" : "-translate-x-full"}
 							{notificationsOpen && isAuthenticated && <div className="absolute right-0 top-11 z-50 w-[min(92vw,24rem)] rounded-xl border bg-card shadow-xl">
 								<div className="flex items-center justify-between border-b p-3"><div><p className="font-semibold">Notifikasi</p><p className="text-xs text-muted-foreground">{unreadNotificationCount} belum dibaca</p></div><Button size="sm" variant="ghost" disabled={unreadNotificationCount===0} onClick={() => void markAllNotificationsRead()}>Tandai semua dibaca</Button></div>
 								<div className="max-h-[65vh] overflow-y-auto p-2">
-									{notificationsLoading ? <p className="p-4 text-center text-sm text-muted-foreground">Memuat notifikasi...</p> : notifications.length===0 ? <p className="p-4 text-center text-sm text-muted-foreground">Belum ada notifikasi.</p> : notifications.map(item => <button key={item.id} type="button" onClick={() => { void openNotification(item); }} className={`mb-1 w-full rounded-lg p-3 text-left transition-colors hover:bg-muted/70 ${item.readAt ? "opacity-70" : "bg-primary/5"}`}><div className="flex items-start justify-between gap-2"><p className="text-sm font-semibold">{item.title}</p>{!item.readAt && <span className="mt-1 h-2 w-2 shrink-0 rounded-full bg-primary"/>}</div><p className="mt-1 text-xs leading-relaxed text-muted-foreground">{item.message}</p><p className="mt-2 text-[10px] text-muted-foreground">{new Date(item.createdAt).toLocaleString("id-ID", { timeZone: "Asia/Makassar" })} WITA</p></button>)}
+									{notificationsLoading ? <p className="p-4 text-center text-sm text-muted-foreground">Memuat notifikasi...</p> : notifications.length===0 ? <p className="p-4 text-center text-sm text-muted-foreground">Belum ada notifikasi.</p> : visibleNotifications.map(item => <button key={item.id} type="button" onClick={() => { void openNotification(item); }} className={`mb-1 w-full rounded-lg p-3 text-left transition-colors hover:bg-muted/70 ${item.readAt ? "opacity-70" : "bg-primary/5"}`}><div className="flex items-start justify-between gap-2"><p className="text-sm font-semibold">{item.title}</p>{!item.readAt && <span className="mt-1 h-2 w-2 shrink-0 rounded-full bg-primary"/>}</div><p className="mt-1 text-xs leading-relaxed text-muted-foreground">{item.message}</p><p className="mt-2 text-[10px] text-muted-foreground">{new Date(item.createdAt).toLocaleString("id-ID", { timeZone: "Asia/Makassar" })} WITA</p></button>)}
+									{notifications.length > notificationPageSize && <div className="flex items-center justify-between border-t px-3 py-2">
+										<span className="text-[11px] text-muted-foreground">Halaman {notificationPage} dari {notificationPageCount} · {notifications.length} notifikasi</span>
+										<div className="flex gap-1">
+											<Button size="sm" variant="outline" disabled={notificationPage === 1} onClick={() => setNotificationPage(page => Math.max(1, page - 1))}>Sebelumnya</Button>
+											<Button size="sm" variant="outline" disabled={notificationPage >= notificationPageCount} onClick={() => setNotificationPage(page => Math.min(notificationPageCount, page + 1))}>Berikutnya</Button>
+										</div>
+									</div>}
 								</div>
 							</div>}
 						</div>
