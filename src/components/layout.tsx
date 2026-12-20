@@ -83,6 +83,12 @@ export function Layout({ children }: { children: React.ReactNode }) {
 		}
 	};
 	const unreadNotificationCount = notifications.filter(item => !item.readAt).length;
+	const openNotification = async (item: UserNotification) => {
+		if (!item.readAt) await markNotificationRead(item.id);
+		setNotificationsOpen(false);
+		if (item.type === "P5M_CORRECTION_REQUESTED" || item.entityType === "p5m_responsibility_correction") setLocation("/approval/p5m-corrections");
+		else if (item.entityType === "ftw_submission") setLocation("/ftw/approval");
+	};
 
 	const handleLogout = async () => {
 		try {
@@ -113,7 +119,8 @@ export function Layout({ children }: { children: React.ReactNode }) {
 		{ href: "/safety-campaign", icon: Megaphone, label: "Safety Campaign" },
 		...(["supervisor", "pjo"].includes(role) || isAdmin ? [{ href: "/p5m", icon: Activity, label: "Pelaporan P5M", section: "P5M" }, ...(["pjo"].includes(role) || isAdmin ? [{ href: "/p5m/monitoring", icon: FileBarChart, label: "Monitoring P5M" }] : [])] : []),
 		...(["worker", "supervisor", "pjo"].includes(role) || isAdmin ? [{ href: "/ftw", icon: BookOpen, label: "Fit to Work (FTW)", section: "FIT TO WORK" }] : []),
-		...(["supervisor", "pjo"].includes(role) || isAdmin ? [{ href: "/ftw/approval", icon: ClipboardCheck, label: "Approval FTW" }, { href: "/ftw/monitoring", icon: FileBarChart, label: "Monitoring FTW" }] : []),
+		...(["supervisor", "pjo"].includes(role) || isAdmin ? [{ href: "/ftw/approval", icon: ClipboardCheck, label: "Approval FTW", section: "APPROVAL" }, { href: "/ftw/monitoring", icon: FileBarChart, label: "Monitoring FTW" }] : []),
+		...(isAdmin ? [{ href: "/approval/p5m-corrections", icon: ClipboardCheck, label: "Approval Koreksi P5M", section: "APPROVAL" }] : []),
 		...(["supervisor", "pjo"].includes(role) || isAdmin ? [{ href: "/report-discipline", icon: ClipboardCheck, label: "Kedisiplinan Pelaporan", section: "MONITORING LAPORAN" }] : []),
 		...(isAdmin ? [
 			{ href: "/upload", icon: Upload, label: "Upload Data", section: "DATA MANAGEMENT" },
@@ -607,7 +614,7 @@ ${sidebarOpen ? "translate-x-0" : "-translate-x-full"}
 							{notificationsOpen && isAuthenticated && <div className="absolute right-0 top-11 z-50 w-[min(92vw,24rem)] rounded-xl border bg-card shadow-xl">
 								<div className="flex items-center justify-between border-b p-3"><div><p className="font-semibold">Notifikasi</p><p className="text-xs text-muted-foreground">{unreadNotificationCount} belum dibaca</p></div><Button size="sm" variant="ghost" disabled={unreadNotificationCount===0} onClick={() => void markAllNotificationsRead()}>Tandai semua dibaca</Button></div>
 								<div className="max-h-[65vh] overflow-y-auto p-2">
-									{notificationsLoading ? <p className="p-4 text-center text-sm text-muted-foreground">Memuat notifikasi...</p> : notifications.length===0 ? <p className="p-4 text-center text-sm text-muted-foreground">Belum ada notifikasi.</p> : notifications.map(item => <button key={item.id} type="button" onClick={() => { if (!item.readAt) void markNotificationRead(item.id); }} className={`mb-1 w-full rounded-lg p-3 text-left transition-colors hover:bg-muted/70 ${item.readAt ? "opacity-70" : "bg-primary/5"}`}><div className="flex items-start justify-between gap-2"><p className="text-sm font-semibold">{item.title}</p>{!item.readAt && <span className="mt-1 h-2 w-2 shrink-0 rounded-full bg-primary"/>}</div><p className="mt-1 text-xs leading-relaxed text-muted-foreground">{item.message}</p><p className="mt-2 text-[10px] text-muted-foreground">{new Date(item.createdAt).toLocaleString("id-ID", { timeZone: "Asia/Makassar" })} WITA</p></button>)}
+									{notificationsLoading ? <p className="p-4 text-center text-sm text-muted-foreground">Memuat notifikasi...</p> : notifications.length===0 ? <p className="p-4 text-center text-sm text-muted-foreground">Belum ada notifikasi.</p> : notifications.map(item => <button key={item.id} type="button" onClick={() => { void openNotification(item); }} className={`mb-1 w-full rounded-lg p-3 text-left transition-colors hover:bg-muted/70 ${item.readAt ? "opacity-70" : "bg-primary/5"}`}><div className="flex items-start justify-between gap-2"><p className="text-sm font-semibold">{item.title}</p>{!item.readAt && <span className="mt-1 h-2 w-2 shrink-0 rounded-full bg-primary"/>}</div><p className="mt-1 text-xs leading-relaxed text-muted-foreground">{item.message}</p><p className="mt-2 text-[10px] text-muted-foreground">{new Date(item.createdAt).toLocaleString("id-ID", { timeZone: "Asia/Makassar" })} WITA</p></button>)}
 								</div>
 							</div>}
 						</div>
