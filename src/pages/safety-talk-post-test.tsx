@@ -11,10 +11,11 @@ import { Clipboard, Download, FileSpreadsheet, Plus, Send, Upload, X } from "luc
 type Option = { key: string; text: string };
 type Question = { questionText: string; options: Option[]; correctOptionKey: string; weight: number | "" };
 type Agenda = {
-  id: string; title: string; description: string | null; speakerName: string; speakerPosition: string | null;
+  id: string; title: string; description: string | null; speakerName: string; speakerNik: string | null; speakerPosition: string | null;
   eventDate: string; shift: "DAY" | "NIGHT" | "MOBILE"; status: "DRAFT" | "PUBLISHED" | "ARCHIVED";
   qrToken: string; createdByRole: string; publishedAt: string | null;
 };
+type Speaker = { nik: string; name: string; jabatan: string; department: string };
 type PublicQuestion = { id: string; sequenceNo: number; questionText: string; options: Option[]; weight: string };
 type Result = { submittedAt: string; totalWeight: number; earnedWeight: number; scorePercentage: number };
 const emptyQuestion = (): Question => ({
@@ -44,8 +45,10 @@ export default function SafetyTalkPostTest() {
   const [questions, setQuestions] = useState<Question[]>([emptyQuestion(), emptyQuestion(), emptyQuestion(), emptyQuestion(), emptyQuestion()]);
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
-  const [speakerName, setSpeakerName] = useState("");
-  const [speakerPosition, setSpeakerPosition] = useState("");
+  const [speakers, setSpeakers] = useState<Speaker[]>([]);
+  const [speakerNik, setSpeakerNik] = useState("");
+  const [manualSpeakerNik, setManualSpeakerNik] = useState("");
+  const [speakerLookupLoading, setSpeakerLookupLoading] = useState(false);
   const [eventDate, setEventDate] = useState(new Date().toLocaleDateString("en-CA"));
   const [shift, setShift] = useState<Agenda["shift"]>("DAY");
   const [participantQuestions, setParticipantQuestions] = useState<PublicQuestion[]>([]);
@@ -82,6 +85,28 @@ export default function SafetyTalkPostTest() {
   }
 
   useEffect(() => {
+    if (!isAuthenticated || !canManage) return;
+    customFetch<{ speakers: Speaker[] }>("/api/safety-talk-post-test/speakers", { responseType: "json", credentials: "include" })
+      .then(response => setSpeakers(response.speakers))
+      .catch(error => toast({ title: "Data pembicara belum dapat dimuat", description: safeErrorMessage(error, "Silakan muat ulang halaman."), variant: "destructive" }));
+  }, [isAuthenticated, canManage]);
+
+  async function lookupSpeakerByNik() {
+    const nikValue = manualSpeakerNik.trim();
+    if (!nikValue) return;
+    setSpeakerLookupLoading(true);
+    try {
+      const response = await customFetch<{ speaker: Speaker }>("/api/safety-talk-post-test/speakers/lookup?nik=" + encodeURIComponent(nikValue), { responseType: "json", credentials: "include" });
+      setSpeakerNik(response.speaker.nik);
+      setSpeakers(current => current.some(item => item.nik === response.speaker.nik) ? current : [...current, response.speaker]);
+      toast({ title: "Pembicara ditemukan", description: response.speaker.name + " · " + response.speaker.jabatan, variant: "success" });
+    } catch (error) {
+      setSpeakerNik("");
+      toast({ title: "Pembicara tidak ditemukan", description: safeErrorMessage(error, "Periksa NIK atau pastikan data karyawan aktif."), variant: "destructive" });
+    } finally { setSpeakerLookupLoading(false); }
+  }
+
+  useEffect(() => {
     if (isAuthenticated) void loadAgendas();
   }, [isAuthenticated]);
 
@@ -95,12 +120,12 @@ export default function SafetyTalkPostTest() {
     setSaving(true);
     try {
       const response = await customFetch<{ agenda: Agenda }>("/api/safety-talk-post-test/agendas", {
-        method: "POST", body: JSON.stringify({ title, description, speakerName, speakerPosition, eventDate, shift }),
+        method: "POST", body: JSON.stringify({ title, description, speakerNik, eventDate, shift }),
         responseType: "json", credentials: "include",
       });
       setAgendas(current => [response.agenda, ...current]);
       setSelectedAgendaId(response.agenda.id);
-      setTitle(""); setDescription(""); setSpeakerName(""); setSpeakerPosition("");
+      setTitle(""); setDescription(""); setSpeakerNik(""); setManualSpeakerNik("");
       toast({ title: "Agenda berhasil dibuat", description: "Lengkapi minimal lima soal sebelum publish.", variant: "success" });
     } catch (error) {
       toast({ title: "Agenda gagal dibuat", description: safeErrorMessage(error, "Terjadi kesalahan. Silakan coba kembali."), variant: "destructive" });
@@ -239,12 +264,12 @@ export default function SafetyTalkPostTest() {
           <label className="block space-y-1 text-sm font-medium">Judul agenda<Input value={title} onChange={event => setTitle(event.target.value)} required maxLength={200} placeholder="Contoh: Safety Talk Defensive Driving" /></label>
           <label className="block space-y-1 text-sm font-medium">Deskripsi<textarea className="min-h-16 w-full rounded-lg border p-2.5 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" value={description} onChange={event => setDescription(event.target.value)} /></label>
           <div className="grid gap-3 sm:grid-cols-2">
-            <label className="block space-y-1 text-sm font-medium">Nama pembicara<Input value={speakerName} onChange={event => setSpeakerName(event.target.value)} required /></label>
-            <label className="block space-y-1 text-sm font-medium">Jabatan pembicara<Input value={speakerPosition} onChange={event => setSpeakerPosition(event.target.value)} /></label>
+            <label className="block space-y-1 text-sm font-medium sm:col-span-2">Pembicara (PIC SAP)<select className="h-10 w-full rounded-md border bg-background px-3" value={speakerNik} onChange={event => { setSpeakerNik(event.target.value); setManualSpeakerNik(""); }} required><option value="">Pilih nama pembicara - NIK</option>{speakers.map(speaker => <option key={speaker.nik} value={speaker.nik}>{speaker.name} - {speaker.nik}</option>)}</select></label>
+            <div className="space-y-1 sm:col-span-2"><label className="block text-sm font-medium" htmlFor="speaker-nik-manual">Pembicara di luar daftar PIC SAP</label><div className="flex gap-2"><Input id="speaker-nik-manual" value={manualSpeakerNik} onChange={event => setManualSpeakerNik(event.target.value)} onBlur={() => { if (manualSpeakerNik.trim()) void lookupSpeakerByNik(); }} placeholder="Masukkan NIK karyawan, lalu keluar dari kolom untuk mencari" /><Button type="button" variant="outline" disabled={speakerLookupLoading || !manualSpeakerNik.trim()} onClick={() => void lookupSpeakerByNik()}>{speakerLookupLoading ? "Mencari..." : "Cari NIK"}</Button></div><p className="text-xs text-muted-foreground">Nama dan jabatan akan diambil otomatis dari data karyawan aktif.</p></div>
             <label className="block space-y-1 text-sm font-medium">Tanggal<Input type="date" value={eventDate} onChange={event => setEventDate(event.target.value)} required /></label>
             <label className="block space-y-1 text-sm font-medium">Shift<select className="h-10 w-full rounded-md border bg-background px-3" value={shift} onChange={event => setShift(event.target.value as Agenda["shift"])}><option value="DAY">Shift 1</option><option value="MOBILE">Tim Mobile</option><option value="NIGHT">Shift 2</option></select></label>
           </div>
-          <Button type="submit" disabled={saving} className="w-full"><Plus className="mr-2 h-4 w-4" />Buat agenda</Button>
+          <Button type="submit" disabled={saving || !speakerNik} className="w-full"><Plus className="mr-2 h-4 w-4" />Buat agenda</Button>
         </form>
 
         <div className="space-y-3 rounded-2xl border bg-white p-4 shadow-sm sm:p-5">
