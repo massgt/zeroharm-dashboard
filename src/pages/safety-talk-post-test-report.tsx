@@ -44,7 +44,8 @@ export default function SafetyTalkPostTestReport() {
       const query = new URLSearchParams();
       if (period === "CUSTOM" && from) query.set("from", from);
       if (period === "CUSTOM" && to) query.set("to", to);
-      const suffix = query.size ? "?" + query.toString() : "";
+      const queryString = query.toString();
+      const suffix = queryString ? "?" + queryString : "";
       const result = await customFetch<ReportData>("/api/safety-talk-post-test/reports" + suffix, { responseType: "json", credentials: "include" });
       setData(result);
     } catch (error) {
@@ -69,9 +70,10 @@ export default function SafetyTalkPostTestReport() {
 
   const averageScore = participants.length ? participants.reduce((sum, row) => sum + Number(row.scorePercentage), 0) / participants.length : 0;
   const perfectCount = participants.filter(row => Number(row.scorePercentage) === 100).length;
-  const averageDuration = participants.length ? Math.round(participants.reduce((sum, row) => sum + row.durationSeconds, 0) / participants.length) : 0;
+  const timedParticipants = participants.filter(row => row.durationSeconds > 0);
+  const averageDuration = timedParticipants.length ? Math.round(timedParticipants.reduce((sum, row) => sum + row.durationSeconds, 0) / timedParticipants.length) : 0;
   const ranked = [...participants].sort((a, b) => Number(b.scorePercentage) - Number(a.scorePercentage) || a.durationSeconds - b.durationSeconds || new Date(a.submittedAt).getTime() - new Date(b.submittedAt).getTime());
-  const fastest = [...participants].sort((a, b) => a.durationSeconds - b.durationSeconds)[0];
+  const fastest = [...timedParticipants].sort((a, b) => a.durationSeconds - b.durationSeconds)[0];
   const mostAccurate = ranked[0];
   const weeklyTrend = useMemo(() => {
     const groups = new Map<string, { count: number; total: number }>();
