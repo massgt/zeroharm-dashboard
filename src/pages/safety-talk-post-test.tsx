@@ -261,7 +261,7 @@ export default function SafetyTalkPostTest() {
       {canManage && <section className="grid gap-4 xl:grid-cols-[minmax(0,0.88fr)_minmax(0,1.12fr)]">
         <form onSubmit={createAgenda} className="space-y-3 rounded-2xl border bg-white p-4 shadow-sm sm:p-5">
           <div><h2 className="text-lg font-semibold">Buat agenda</h2><p className="text-sm text-muted-foreground">HSE, Pengawas, dan PJO dapat membuat agenda sendiri.</p></div>
-          <label className="block space-y-1 text-sm font-medium">Judul agenda<Input value={title} onChange={event => setTitle(event.target.value)} required maxLength={200} placeholder="Contoh: Safety Talk Defensive Driving" /></label>
+          <label className="block space-y-1 text-sm font-medium">Judul materi Safety Talk<Input value={title} onChange={event => setTitle(event.target.value)} required maxLength={200} placeholder="Contoh: Safety Talk Defensive Driving" /></label>
           <label className="block space-y-1 text-sm font-medium">Deskripsi<textarea className="min-h-16 w-full rounded-lg border p-2.5 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" value={description} onChange={event => setDescription(event.target.value)} /></label>
           <div className="grid gap-3 sm:grid-cols-2">
             <label className="block space-y-1 text-sm font-medium sm:col-span-2">Pembicara (PIC SAP)<select className="h-10 w-full rounded-md border bg-background px-3" value={speakerNik} onChange={event => { setSpeakerNik(event.target.value); setManualSpeakerNik(""); }} required><option value="">Pilih nama pembicara - NIK</option>{speakers.map(speaker => <option key={speaker.nik} value={speaker.nik}>{speaker.name} - {speaker.nik}</option>)}</select></label>
