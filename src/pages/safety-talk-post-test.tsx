@@ -23,6 +23,11 @@ const formatDate = (value: string) => {
   const [year, month, day] = value.slice(0, 10).split("-").map(Number);
   return new Date(year, month - 1, day).toLocaleDateString("id-ID", { day: "2-digit", month: "long", year: "numeric" });
 };
+const safeErrorMessage = (error: unknown, fallback: string) => {
+  const message = error instanceof Error ? error.message.trim() : "";
+  if (!message || /<\/?(?:!doctype|html|head|body|pre)\b/i.test(message)) return fallback;
+  return message.length > 180 ? fallback : message;
+};
 
 export default function SafetyTalkPostTest() {
   const { role, isAuthenticated } = useAuth();
@@ -68,7 +73,7 @@ export default function SafetyTalkPostTest() {
       const response = await customFetch<{ agendas: Agenda[] }>("/api/safety-talk-post-test/agendas", { responseType: "json", credentials: "include" });
       setAgendas(response.agendas);
     } catch (error) {
-      toast({ title: "Agenda belum dapat dimuat", description: error instanceof Error ? error.message : "Terjadi kesalahan.", variant: "destructive" });
+      toast({ title: "Agenda belum dapat dimuat", description: safeErrorMessage(error, "Terjadi kesalahan. Silakan coba kembali."), variant: "destructive" });
     } finally { setLoading(false); }
   }
 
@@ -94,7 +99,7 @@ export default function SafetyTalkPostTest() {
       setTitle(""); setDescription(""); setSpeakerName(""); setSpeakerPosition("");
       toast({ title: "Agenda berhasil dibuat", description: "Lengkapi minimal lima soal sebelum publish.", variant: "success" });
     } catch (error) {
-      toast({ title: "Agenda gagal dibuat", description: error instanceof Error ? error.message : "Terjadi kesalahan.", variant: "destructive" });
+      toast({ title: "Agenda gagal dibuat", description: safeErrorMessage(error, "Terjadi kesalahan. Silakan coba kembali."), variant: "destructive" });
     } finally { setSaving(false); }
   }
 
@@ -111,7 +116,7 @@ export default function SafetyTalkPostTest() {
       });
       toast({ title: "Soal berhasil disimpan", description: questions.length + " soal tersimpan.", variant: "success" });
     } catch (error) {
-      toast({ title: "Soal gagal disimpan", description: error instanceof Error ? error.message : "Periksa kembali isian soal.", variant: "destructive" });
+      toast({ title: "Soal gagal disimpan", description: safeErrorMessage(error, "Periksa kembali isian soal."), variant: "destructive" });
     } finally { setSaving(false); }
   }
 
@@ -124,7 +129,7 @@ export default function SafetyTalkPostTest() {
       const body = await customFetch<{ imported: number }>("/api/safety-talk-post-test/agendas/" + selectedAgendaId + "/questions/import", { method: "POST", body: data, responseType: "json", credentials: "include" });
       toast({ title: "Import soal berhasil", description: body.imported + " soal berhasil dimasukkan.", variant: "success" });
     } catch (error) {
-      toast({ title: "Import soal gagal", description: error instanceof Error ? error.message : "Terjadi kesalahan.", variant: "destructive" });
+      toast({ title: "Import soal gagal", description: safeErrorMessage(error, "Terjadi kesalahan. Silakan coba kembali."), variant: "destructive" });
     } finally { setSaving(false); }
   }
 
@@ -136,8 +141,9 @@ export default function SafetyTalkPostTest() {
       const anchor = document.createElement("a");
       anchor.href = url; anchor.download = "Template_Soal_Safety_Talk.xlsx"; anchor.click();
       URL.revokeObjectURL(url);
+      toast({ title: "Template berhasil diunduh", description: "Template Excel siap digunakan.", variant: "success" });
     } catch (error) {
-      toast({ title: "Template gagal diunduh", description: error instanceof Error ? error.message : "Terjadi kesalahan.", variant: "destructive" });
+      toast({ title: "Template gagal diunduh", description: safeErrorMessage(error, "Terjadi kesalahan. Silakan coba kembali."), variant: "destructive" });
     }
   }
 
@@ -150,7 +156,7 @@ export default function SafetyTalkPostTest() {
       await loadAgendas();
       toast({ title: "Agenda dipublikasikan", description: "Peserta sekarang dapat membuka Post Test.", variant: "success" });
     } catch (error) {
-      toast({ title: "Agenda belum dapat dipublikasikan", description: error instanceof Error ? error.message : "Minimal lima soal harus tersimpan.", variant: "destructive" });
+      toast({ title: "Agenda belum dapat dipublikasikan", description: safeErrorMessage(error, "Minimal lima soal harus tersimpan."), variant: "destructive" });
     } finally { setSaving(false); }
   }
 
@@ -165,7 +171,7 @@ export default function SafetyTalkPostTest() {
         setParticipantAnswers(Object.fromEntries(previous.answers.map(answer => [answer.questionId, answer.selectedOptionKey])));
       }
     } catch (error) {
-      toast({ title: "Post Test belum dapat dibuka", description: error instanceof Error ? error.message : "Terjadi kesalahan.", variant: "destructive" });
+      toast({ title: "Post Test belum dapat dibuka", description: safeErrorMessage(error, "Terjadi kesalahan. Silakan coba kembali."), variant: "destructive" });
     } finally { setTestLoading(false); }
   }
 
@@ -182,7 +188,7 @@ export default function SafetyTalkPostTest() {
       setResult(response.result);
       toast({ title: "Post Test berhasil dikirim", description: "Jawaban dan nilai telah tersimpan.", variant: "success" });
     } catch (error) {
-      toast({ title: "Post Test gagal dikirim", description: error instanceof Error ? error.message : "Terjadi kesalahan.", variant: "destructive" });
+      toast({ title: "Post Test gagal dikirim", description: safeErrorMessage(error, "Terjadi kesalahan. Silakan coba kembali."), variant: "destructive" });
     } finally { setTestLoading(false); }
   }
 
@@ -228,7 +234,7 @@ export default function SafetyTalkPostTest() {
 
       {!canManage && <section className="space-y-3 rounded-2xl border bg-white p-4 shadow-sm sm:p-5"><div><h2 className="text-lg font-semibold">Agenda Post Test tersedia</h2><p className="text-sm text-muted-foreground">Pilih agenda untuk mulai mengerjakan. Setiap akun hanya dapat mengirim jawaban satu kali.</p></div>{loading ? <p className="text-sm">Memuat agenda...</p> : publishedAgendas.map(agenda => <div key={agenda.id} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border p-4"><div><p className="font-medium">{agenda.title}</p><p className="text-xs text-muted-foreground">{formatDate(agenda.eventDate)} · {agenda.speakerName}</p></div><Button type="button" onClick={() => void openTest(agenda.id)}>Buka Post Test</Button></div>)}</section>}
 
-      {canManage && <section className="rounded-2xl border bg-white p-4 shadow-sm sm:p-5"><h2 className="text-lg font-semibold">Akses peserta</h2><p className="mt-1 text-sm text-muted-foreground">Link agenda dapat dibagikan kepada peserta. QR Code fisik akan ditambahkan setelah pustaka QR yang sesuai masuk ke dependensi frontend.</p>{publishedAgendas.map(agenda => <div key={agenda.id} className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-lg border p-3"><div><p className="font-medium">{agenda.title}</p><p className="break-all text-xs text-muted-foreground">{window.location.origin}/safety-talk-post-test?agenda={agenda.id}</p></div><div className="flex flex-wrap gap-2"><Button type="button" size="sm" variant="outline" onClick={() => { void navigator.clipboard.writeText(window.location.origin + "/safety-talk-post-test?agenda=" + agenda.id); toast({ title: "Link agenda disalin", description: "Link siap dibagikan kepada peserta.", variant: "success" }); }}><Clipboard className="mr-2 h-4 w-4" />Salin link</Button><Button type="button" size="sm" variant="outline" onClick={async () => { try { const blob = await customFetch<Blob>("/api/safety-talk-post-test/agendas/" + agenda.id + "/export", { responseType: "blob", credentials: "include" }); const url = URL.createObjectURL(blob); const anchor = document.createElement("a"); anchor.href = url; anchor.download = "Post_Test_" + agenda.title.replace(/[^a-zA-Z0-9_-]/g, "_") + ".xlsx"; anchor.click(); URL.revokeObjectURL(url); } catch (error) { toast({ title: "Export gagal", description: error instanceof Error ? error.message : "Terjadi kesalahan.", variant: "destructive" }); } }}><FileSpreadsheet className="mr-2 h-4 w-4" />Export hasil</Button></div></div>)}</section>}
+      {canManage && <section className="rounded-2xl border bg-white p-4 shadow-sm sm:p-5"><h2 className="text-lg font-semibold">Akses peserta</h2><p className="mt-1 text-sm text-muted-foreground">Link agenda dapat dibagikan kepada peserta. QR Code fisik akan ditambahkan setelah pustaka QR yang sesuai masuk ke dependensi frontend.</p>{publishedAgendas.map(agenda => <div key={agenda.id} className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-lg border p-3"><div><p className="font-medium">{agenda.title}</p><p className="break-all text-xs text-muted-foreground">{window.location.origin}/safety-talk-post-test?agenda={agenda.id}</p></div><div className="flex flex-wrap gap-2"><Button type="button" size="sm" variant="outline" onClick={() => { void navigator.clipboard.writeText(window.location.origin + "/safety-talk-post-test?agenda=" + agenda.id); toast({ title: "Link agenda disalin", description: "Link siap dibagikan kepada peserta.", variant: "success" }); }}><Clipboard className="mr-2 h-4 w-4" />Salin link</Button><Button type="button" size="sm" variant="outline" onClick={async () => { try { const blob = await customFetch<Blob>("/api/safety-talk-post-test/agendas/" + agenda.id + "/export", { responseType: "blob", credentials: "include" }); const url = URL.createObjectURL(blob); const anchor = document.createElement("a"); anchor.href = url; anchor.download = "Post_Test_" + agenda.title.replace(/[^a-zA-Z0-9_-]/g, "_") + ".xlsx"; anchor.click(); URL.revokeObjectURL(url); toast({ title: "Export berhasil", description: "Laporan Post Test berhasil diunduh.", variant: "success" }); } catch (error) { toast({ title: "Export gagal", description: safeErrorMessage(error, "Terjadi kesalahan. Silakan coba kembali."), variant: "destructive" }); } }}><FileSpreadsheet className="mr-2 h-4 w-4" />Export hasil</Button></div></div>)}</section>}
 
       {testAgendaId && <section className="space-y-3 rounded-2xl border bg-white p-4 shadow-sm sm:p-5"><div className="flex items-center justify-between"><h2 className="text-lg font-semibold">Pengerjaan Post Test</h2><Button type="button" variant="ghost" size="sm" onClick={() => { setTestAgendaId(""); setResult(null); }}><X className="mr-1 h-4 w-4" />Tutup</Button></div>{testLoading ? <p className="text-sm">Memuat soal...</p> : result ? <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-5"><p className="font-semibold text-emerald-900">Post Test telah dikirim</p><p className="mt-2 text-4xl font-bold text-emerald-800">{Number(result.scorePercentage).toFixed(2)}</p><p className="text-sm text-emerald-800">Nilai akhir · {result.earnedWeight} dari {result.totalWeight} bobot</p><p className="mt-2 text-xs text-emerald-700">Waktu submit: {new Date(result.submittedAt).toLocaleString("id-ID")}</p></div> : <><div className="space-y-4">{participantQuestions.map((question, index) => <div key={question.id} className="space-y-2.5 rounded-xl border border-slate-200 bg-slate-50/40 p-3 sm:p-4"><p className="font-medium">{index + 1}. {question.questionText}</p>{question.options.map(option => <label key={option.key} className={`flex cursor-pointer items-center gap-3 rounded-md border p-3 text-sm ${participantAnswers[question.id] === option.key ? "border-sky-400 bg-sky-50" : ""}`}><input type="radio" name={question.id} checked={participantAnswers[question.id] === option.key} onChange={() => setParticipantAnswers(current => ({ ...current, [question.id]: option.key }))} />{option.text}</label>)}</div>)}</div><Button type="button" className="w-full" disabled={testLoading || participantQuestions.some(question => !participantAnswers[question.id])} onClick={() => void submitTest()}>Kirim jawaban</Button></>}</section>}
     </div>
