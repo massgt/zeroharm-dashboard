@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { Fragment, useEffect, useMemo, useState } from "react";
 import { useLocation } from "wouter";
 import { customFetch } from "@/api-client/custom-fetch";
 import { useAuth } from "@/auth/auth-context";
@@ -406,7 +406,7 @@ export default function SafetyTalkPostTest() {
         </div>
         {loading ? <p className="py-6 text-center text-sm text-muted-foreground">Memuat agenda...</p> : agendas.length === 0 ? <p className="rounded-lg bg-slate-50 p-6 text-center text-sm text-muted-foreground">Belum ada agenda Post Test.</p> : <div className="rounded-xl border"><table className="w-full table-fixed text-left text-sm">
           <thead className="bg-slate-50 text-xs text-muted-foreground"><tr><th className="px-3 py-3">No.</th><th className="px-3 py-3">Materi Safety Talk</th><th className="px-3 py-3">Tanggal / Shift</th><th className="px-3 py-3">Pembicara</th><th className="px-3 py-3">Status</th><th className="px-3 py-3 text-right">Aksi</th></tr></thead>
-          <tbody>{paginatedAgendas.map((agenda,index) => <React.Fragment key={agenda.id}><tr className="border-t">
+          <tbody>{paginatedAgendas.map((agenda,index) => <Fragment key={agenda.id}><tr className="border-t">
             <td className="w-10 px-3 py-3 text-muted-foreground">{(agendaPage - 1) * agendaPageSize + index + 1}</td>
             <td className="px-3 py-3"><p className="font-medium">{agenda.title}</p><p className="mt-0.5 max-w-sm truncate text-xs text-muted-foreground">{agenda.description || "Tanpa deskripsi"}</p></td>
             <td className="px-3 py-3 whitespace-nowrap">{formatDate(agenda.eventDate)}<p className="text-xs text-muted-foreground">{shiftLabel(agenda.shift)}</p></td>
@@ -423,7 +423,7 @@ export default function SafetyTalkPostTest() {
             {agenda.status === "PUBLISHED" && <Button size="sm" variant="outline" onClick={() => { void navigator.clipboard.writeText(window.location.origin + "/safety-talk-post-test?agenda=" + agenda.id); toast({title:"Link berhasil disalin",variant:"success"}); setAgendaMenuId(""); }}>Salin Link Peserta</Button>}
             {agenda.status === "DRAFT" && <Button size="sm" variant="outline" className="text-red-600" onClick={() => { setSelectedAgendaId(agenda.id); setDeleteConfirmOpen(true); setAgendaMenuId(""); }}>Hapus Agenda</Button>}
             <Button size="sm" variant="ghost" onClick={() => setAgendaMenuId("")}>Tutup</Button>
-          </div></td></tr>}</React.Fragment>)}</tbody></table></div>
+          </div></td></tr>}</Fragment>)}</tbody></table></div>
           {agendaPageCount > 1 && <div className="flex flex-wrap items-center justify-between gap-3 border-t px-3 py-3"><p className="text-xs text-muted-foreground">Menampilkan {(agendaPage - 1) * agendaPageSize + 1}–{Math.min(agendaPage * agendaPageSize, agendas.length)} dari {agendas.length} agenda</p><div className="flex items-center gap-2"><Button type="button" size="sm" variant="outline" disabled={agendaPage === 1} onClick={() => { setAgendaPage(page => Math.max(1, page - 1)); setAgendaMenuId(""); }}>Sebelumnya</Button><span className="text-sm tabular-nums">Halaman {agendaPage} / {agendaPageCount}</span><Button type="button" size="sm" variant="outline" disabled={agendaPage === agendaPageCount} onClick={() => { setAgendaPage(page => Math.min(agendaPageCount, page + 1)); setAgendaMenuId(""); }}>Berikutnya</Button></div></div>}}
       </section>}
 
