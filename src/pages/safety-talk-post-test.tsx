@@ -17,12 +17,14 @@ type Agenda = {
   qrToken: string; createdByRole: string; publishedAt: string | null;
 };
 type Speaker = { nik: string; name: string; jabatan: string; department: string };
+type TestAgenda = { id: string; title: string; speakerName: string; eventDate: string; shift: "DAY" | "NIGHT" | "MOBILE" };
 type PublicQuestion = { id: string; sequenceNo: number; questionText: string; options: Option[]; weight: string };
-type Result = { submittedAt: string; totalWeight: number; earnedWeight: number; scorePercentage: number };
+type Result = { submittedAt: string; totalWeight: number; earnedWeight: number; scorePercentage: number; durationSeconds: number };
 const emptyQuestion = (): Question => ({
   questionText: "", options: [{ key: "A", text: "" }, { key: "B", text: "" }, { key: "C", text: "" }, { key: "D", text: "" }],
   correctOptionKey: "A", weight: "",
 });
+const formatDuration = (seconds: number) => { const hours = Math.floor(seconds / 3600); const minutes = Math.floor((seconds % 3600) / 60); const remaining = seconds % 60; return [hours, minutes, remaining].map(value => String(value).padStart(2, "0")).join(":"); };
 const formatDate = (value: string) => {
   const [year, month, day] = value.slice(0, 10).split("-").map(Number);
   return new Date(year, month - 1, day).toLocaleDateString("id-ID", { day: "2-digit", month: "long", year: "numeric" });
@@ -64,9 +66,22 @@ export default function SafetyTalkPostTest() {
   const [participantAnswers, setParticipantAnswers] = useState<Record<string, string>>({});
   const [result, setResult] = useState<Result | null>(null);
   const [testAgendaId, setTestAgendaId] = useState("");
+  const [testAgenda, setTestAgenda] = useState<TestAgenda | null>(null);
+  const [testStarted, setTestStarted] = useState(false);
+  const [startedAt, setStartedAt] = useState<number | null>(null);
+  const [elapsedSeconds, setElapsedSeconds] = useState(0);
   const [testLoading, setTestLoading] = useState(false);
 
   const selectedAgenda = agendas.find(item => item.id === selectedAgendaId) ?? null;
+
+  useEffect(() => {
+    if (startedAt === null || result) return;
+    const updateElapsed = () => setElapsedSeconds(Math.max(0, Math.floor((Date.now() - startedAt) / 1000)));
+    updateElapsed();
+    const interval = window.setInterval(updateElapsed, 1000);
+    return () => window.clearInterval(interval);
+  }, [startedAt, result]);
+
 
   useEffect(() => {
     if (!selectedAgenda) return;
@@ -271,9 +286,10 @@ export default function SafetyTalkPostTest() {
   }
 
   async function openTest(agendaId: string) {
-    setTestAgendaId(agendaId); setTestLoading(true); setResult(null); setParticipantAnswers({});
+    setTestAgendaId(agendaId); setTestLoading(true); setResult(null); setParticipantAnswers({}); setTestAgenda(null); setTestStarted(false); setStartedAt(null); setElapsedSeconds(0);
     try {
-      const response = await customFetch<{ questions: PublicQuestion[] }>("/api/safety-talk-post-test/agendas/" + agendaId + "/questions", { responseType: "json", credentials: "include" });
+      const response = await customFetch<{ agenda: TestAgenda; questions: PublicQuestion[] }>("/api/safety-talk-post-test/agendas/" + agendaId + "/questions", { responseType: "json", credentials: "include" });
+      setTestAgenda(response.agenda);
       setParticipantQuestions(response.questions);
       const previous = await customFetch<{ participant: Result; answers: Array<{ questionId: string; selectedOptionKey: string }> }>("/api/safety-talk-post-test/agendas/" + agendaId + "/my-result", { responseType: "json", credentials: "include" }).catch(() => null);
       if (previous) {
@@ -282,6 +298,22 @@ export default function SafetyTalkPostTest() {
       }
     } catch (error) {
       toast({ title: "Post Test belum dapat dibuka", description: safeErrorMessage(error, "Terjadi kesalahan. Silakan coba kembali."), variant: "destructive" });
+    } finally { setTestLoading(false); }
+  }
+
+  async function startTest() {
+    if (!testAgendaId) return;
+    setTestLoading(true);
+    try {
+      const response = await customFetch<{ startedAt: string }>("/api/safety-talk-post-test/agendas/" + testAgendaId + "/start", {
+        method: "POST", responseType: "json", credentials: "include",
+      });
+      const timestamp = new Date(response.startedAt).getTime();
+      setStartedAt(timestamp);
+      setElapsedSeconds(Math.max(0, Math.floor((Date.now() - timestamp) / 1000)));
+      setTestStarted(true);
+    } catch (error) {
+      toast({ title: "Post Test belum dapat dimulai", description: safeErrorMessage(error, "Silakan muat ulang halaman."), variant: "destructive" });
     } finally { setTestLoading(false); }
   }
 
@@ -296,6 +328,7 @@ export default function SafetyTalkPostTest() {
         responseType: "json", credentials: "include",
       });
       setResult(response.result);
+      setTestStarted(false);
       toast({ title: "Post Test berhasil dikirim", description: "Jawaban dan nilai telah tersimpan.", variant: "success" });
     } catch (error) {
       toast({ title: "Post Test gagal dikirim", description: safeErrorMessage(error, "Terjadi kesalahan. Silakan coba kembali."), variant: "destructive" });
@@ -381,7 +414,7 @@ export default function SafetyTalkPostTest() {
         </AlertDialogContent>
       </AlertDialog>
 
-      {testAgendaId && <section className="space-y-3 rounded-2xl border bg-white p-4 shadow-sm sm:p-5"><div className="flex items-center justify-between"><h2 className="text-lg font-semibold">Pengerjaan Post Test</h2><Button type="button" variant="ghost" size="sm" onClick={() => { setTestAgendaId(""); setResult(null); }}><X className="mr-1 h-4 w-4" />Tutup</Button></div>{testLoading ? <p className="text-sm">Memuat soal...</p> : result ? <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-5"><p className="font-semibold text-emerald-900">Post Test telah dikirim</p><p className="mt-2 text-4xl font-bold text-emerald-800">{Number(result.scorePercentage).toFixed(2)}</p><p className="text-sm text-emerald-800">Nilai akhir · {result.earnedWeight} dari {result.totalWeight} bobot</p><p className="mt-2 text-xs text-emerald-700">Waktu submit: {new Date(result.submittedAt).toLocaleString("id-ID")}</p></div> : <><div className="space-y-4">{participantQuestions.map((question, index) => <div key={question.id} className="space-y-2.5 rounded-xl border border-slate-200 bg-slate-50/40 p-3 sm:p-4"><p className="font-medium">{index + 1}. {question.questionText}</p>{question.options.map(option => <label key={option.key} className={`flex cursor-pointer items-center gap-3 rounded-md border p-3 text-sm ${participantAnswers[question.id] === option.key ? "border-sky-400 bg-sky-50" : ""}`}><input type="radio" name={question.id} checked={participantAnswers[question.id] === option.key} onChange={() => setParticipantAnswers(current => ({ ...current, [question.id]: option.key }))} />{option.text}</label>)}</div>)}</div><Button type="button" className="w-full" disabled={testLoading || participantQuestions.some(question => !participantAnswers[question.id])} onClick={() => void submitTest()}>Kirim jawaban</Button></>}</section>}
+      {testAgendaId && <section className="space-y-3 rounded-2xl border bg-white p-4 shadow-sm sm:p-5"><div className="flex items-center justify-between"><h2 className="text-lg font-semibold">Post Test Safety Talk</h2><Button type="button" variant="ghost" size="sm" onClick={() => { setTestAgendaId(""); setTestAgenda(null); setResult(null); setStartedAt(null); setTestStarted(false); }}><X className="mr-1 h-4 w-4" />Tutup</Button></div>{testLoading ? <p className="text-sm">Memuat materi dan soal...</p> : result ? <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-5"><p className="font-semibold text-emerald-900">Post Test telah dikirim</p><p className="mt-2 text-4xl font-bold text-emerald-800">{Number(result.scorePercentage).toFixed(2)}</p><p className="text-sm text-emerald-800">Nilai akhir · {result.earnedWeight} dari {result.totalWeight} bobot</p><div className="mt-3 grid gap-2 text-xs text-emerald-800 sm:grid-cols-2"><p>Durasi pengerjaan: <strong>{formatDuration(result.durationSeconds)}</strong></p><p>Waktu submit: <strong>{new Date(result.submittedAt).toLocaleString("id-ID")}</strong></p></div></div> : !testStarted ? <div className="space-y-4 rounded-xl border bg-slate-50 p-4"><div><p className="text-lg font-semibold">{testAgenda?.title ?? "Materi Safety Talk"}</p><p className="mt-1 text-sm text-muted-foreground">{testAgenda ? formatDate(testAgenda.eventDate) : ""} · {testAgenda?.shift === "DAY" ? "Shift 1" : testAgenda?.shift === "MOBILE" ? "Tim Mobile" : "Shift 2"} · Pembicara: {testAgenda?.speakerName}</p></div><p className="text-sm text-muted-foreground">Pastikan Anda siap sebelum memulai. Timer akan berjalan setelah tombol di bawah ditekan. Setiap akun hanya dapat mengirim jawaban satu kali.</p><Button type="button" className="w-full" onClick={() => void startTest()} disabled={testLoading}>Isi Post Test</Button></div> : <><div className="flex items-center justify-between rounded-lg border bg-sky-50 px-3 py-2 text-sm"><span className="font-medium text-sky-900">Waktu pengerjaan</span><span className="font-bold tabular-nums text-sky-900">{formatDuration(elapsedSeconds)}</span></div><div className="space-y-4">{participantQuestions.map((question, index) => <div key={question.id} className="space-y-2.5 rounded-xl border border-slate-200 bg-slate-50/40 p-3 sm:p-4"><p className="font-medium">{index + 1}. {question.questionText}</p>{question.options.map(option => <label key={option.key} className={`flex cursor-pointer items-center gap-3 rounded-md border p-3 text-sm ${participantAnswers[question.id] === option.key ? "border-sky-400 bg-sky-50" : ""}`}><input type="radio" name={question.id} checked={participantAnswers[question.id] === option.key} onChange={() => setParticipantAnswers(current => ({ ...current, [question.id]: option.key }))} />{option.text}</label>)}</div>)}</div><Button type="button" className="w-full" disabled={testLoading || participantQuestions.some(question => !participantAnswers[question.id])} onClick={() => void submitTest()}>Kirim jawaban</Button></>}</section>}
     </div>
   );
 }
