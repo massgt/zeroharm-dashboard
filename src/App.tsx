@@ -57,7 +57,7 @@ function P5MMonitoringRoute({ component: Component }: { component: ComponentType
 function Router() {
   const { mustChangePassword, loading } = useAuth();
   const [location] = useLocation();
-  if (!loading && mustChangePassword && location !== "/login") return <Redirect to="/login" />;
+  if (!loading && mustChangePassword && location !== "/login") return <Redirect to={"/login?returnTo=" + encodeURIComponent(location + window.location.search)} />;
   return (
     <Switch>
       <Route path="/" component={Dashboard} />
