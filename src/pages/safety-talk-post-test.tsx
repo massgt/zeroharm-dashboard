@@ -130,6 +130,8 @@ export default function SafetyTalkPostTest() {
   }, [selectedAgendaId, selectedAgenda?.status]);
 
   const publishedAgendas = useMemo(() => agendas.filter(item => item.status === "PUBLISHED"), [agendas]);
+  const todayDate = new Date().toLocaleDateString("en-CA");
+  const todayAgendas = useMemo(() => publishedAgendas.filter(item => item.eventDate.slice(0, 10) === todayDate), [publishedAgendas, todayDate]);
 
   async function loadAgendas() {
     setLoading(true);
@@ -417,7 +419,7 @@ export default function SafetyTalkPostTest() {
         </> : <div className="rounded-lg bg-emerald-50 p-4 text-sm text-emerald-800">Agenda telah dipublikasikan. Link peserta: <span className="break-all font-medium">{window.location.origin}/safety-talk-post-test?agenda={selectedAgenda.id}</span></div>}
       </section>}
 
-      {!canManage && !isParticipantLink && <section className="space-y-3 rounded-2xl border bg-white p-4 shadow-sm sm:p-5"><div><h2 className="text-lg font-semibold">Agenda Post Test tersedia</h2><p className="text-sm text-muted-foreground">Pilih agenda untuk mulai mengerjakan. Setiap akun hanya dapat mengirim jawaban satu kali.</p></div>{loading ? <p className="text-sm">Memuat agenda...</p> : publishedAgendas.map(agenda => <div key={agenda.id} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border p-4"><div><p className="font-medium">{agenda.title}</p><p className="text-xs text-muted-foreground">{formatDate(agenda.eventDate)} · {agenda.speakerName}</p></div><Button type="button" onClick={() => void openTest(agenda.id)}>Buka Post Test</Button></div>)}</section>}
+      {!canManage && !isParticipantLink && <section className="space-y-3 rounded-2xl border bg-white p-4 shadow-sm sm:p-5"><div><h2 className="text-lg font-semibold">Agenda Post Test tersedia</h2><p className="text-sm text-muted-foreground">Pilih agenda untuk mulai mengerjakan. Setiap akun hanya dapat mengirim jawaban satu kali.</p></div>{loading ? <p className="text-sm">Memuat agenda...</p> : todayAgendas.length === 0 ? <p className="rounded-lg bg-slate-50 p-4 text-sm text-muted-foreground">Tidak ada Post Test Safety Talk yang dijadwalkan hari ini ({formatDate(todayDate)}).</p> : todayAgendas.map(agenda => <div key={agenda.id} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border p-4"><div><p className="font-medium">{agenda.title}</p><p className="text-xs text-muted-foreground">{formatDate(agenda.eventDate)} · {shiftLabel(agenda.shift)} · {agenda.speakerName}</p></div><Button type="button" onClick={() => void openTest(agenda.id)}>Buka Post Test</Button></div>)}</section>}
 
 }
 
