@@ -59,6 +59,8 @@ export default function SafetyTalkPostTest() {
   const [wizardOpen, setWizardOpen] = useState(false);
   const [wizardStep, setWizardStep] = useState<1 | 2>(1);
   const [agendaMenuId, setAgendaMenuId] = useState("");
+  const [agendaPage, setAgendaPage] = useState(1);
+  const agendaPageSize = 10;
   const [agendaEditOpen, setAgendaEditOpen] = useState(false);
   const [agendaDetailOpen, setAgendaDetailOpen] = useState(false);
   const [selectedAgendaId, setSelectedAgendaId] = useState("");
@@ -89,6 +91,8 @@ export default function SafetyTalkPostTest() {
   const [testLoading, setTestLoading] = useState(false);
 
   const selectedAgenda = agendas.find(item => item.id === selectedAgendaId) ?? null;
+  const agendaPageCount = Math.max(1, Math.ceil(agendas.length / agendaPageSize));
+  const paginatedAgendas = agendas.slice((agendaPage - 1) * agendaPageSize, agendaPage * agendaPageSize);
 
   useEffect(() => {
     if (!selectedAgenda || selectedAgenda.status !== "PUBLISHED" || !canManage || isParticipantLink) {
@@ -397,30 +401,30 @@ export default function SafetyTalkPostTest() {
 
       {canManage && !isParticipantLink && <section className="space-y-4 rounded-2xl border bg-white p-4 shadow-sm sm:p-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div><h2 className="text-lg font-semibold">Daftar Agenda Safety Talk</h2><p className="text-sm text-muted-foreground">Kelola agenda dan Post Test dari daftar berikut.</p></div>
+          <div><h2 className="text-lg font-semibold">Daftar Post Test Safety Talk</h2><p className="text-sm text-muted-foreground">Kelola agenda dan Post Test dari daftar berikut.</p></div>
           <Button type="button" onClick={() => { setTitle(""); setDescription(""); setSpeakerNik(""); setManualSpeakerNik(""); setEventDate(new Date().toLocaleDateString("en-CA")); setShift("DAY"); setSelectedAgendaId(""); setQuestions([emptyQuestion(),emptyQuestion(),emptyQuestion(),emptyQuestion(),emptyQuestion()]); setWizardStep(1); setWizardOpen(true); }}><Plus className="mr-2 h-4 w-4" />Buat Agenda Safety Talk</Button>
         </div>
-        {loading ? <p className="py-6 text-center text-sm text-muted-foreground">Memuat agenda...</p> : agendas.length === 0 ? <p className="rounded-lg bg-slate-50 p-6 text-center text-sm text-muted-foreground">Belum ada agenda Post Test.</p> : <div className="overflow-x-auto rounded-xl border"><table className="w-full min-w-[760px] text-left text-sm">
+        {loading ? <p className="py-6 text-center text-sm text-muted-foreground">Memuat agenda...</p> : agendas.length === 0 ? <p className="rounded-lg bg-slate-50 p-6 text-center text-sm text-muted-foreground">Belum ada agenda Post Test.</p> : <div className="rounded-xl border"><table className="w-full table-fixed text-left text-sm">
           <thead className="bg-slate-50 text-xs text-muted-foreground"><tr><th className="px-3 py-3">No.</th><th className="px-3 py-3">Materi Safety Talk</th><th className="px-3 py-3">Tanggal / Shift</th><th className="px-3 py-3">Pembicara</th><th className="px-3 py-3">Status</th><th className="px-3 py-3 text-right">Aksi</th></tr></thead>
-          <tbody>{agendas.map((agenda,index) => <tr key={agenda.id} className="border-t">
-            <td className="px-3 py-3 text-muted-foreground">{index+1}</td>
+          <tbody>{paginatedAgendas.map((agenda,index) => <React.Fragment key={agenda.id}><tr className="border-t">
+            <td className="w-10 px-3 py-3 text-muted-foreground">{(agendaPage - 1) * agendaPageSize + index + 1}</td>
             <td className="px-3 py-3"><p className="font-medium">{agenda.title}</p><p className="mt-0.5 max-w-sm truncate text-xs text-muted-foreground">{agenda.description || "Tanpa deskripsi"}</p></td>
             <td className="px-3 py-3 whitespace-nowrap">{formatDate(agenda.eventDate)}<p className="text-xs text-muted-foreground">{shiftLabel(agenda.shift)}</p></td>
             <td className="px-3 py-3">{agenda.speakerName}</td>
             <td className="px-3 py-3"><span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${agenda.status === "PUBLISHED" ? "bg-emerald-100 text-emerald-800" : "bg-amber-100 text-amber-800"}`}>{agenda.status === "PUBLISHED" ? "Published" : "Draft"}</span></td>
             <td className="px-3 py-3"><div className="flex items-center justify-end gap-2">
               <Button type="button" size="sm" className="bg-sky-700 text-white hover:bg-sky-800" disabled={agenda.status === "PUBLISHED"} onClick={() => { setSelectedAgendaId(agenda.id); setWizardStep(2); setWizardOpen(true); }}> {agenda.status === "PUBLISHED" ? "Soal Terkunci" : "Tambah/Edit Soal"} </Button>
-              <div className="relative"><button type="button" aria-label="Menu aksi agenda" aria-expanded={agendaMenuId === agenda.id} onClick={() => setAgendaMenuId(current => current === agenda.id ? "" : agenda.id)} className="h-9 w-9 rounded-md border text-lg hover:bg-slate-50">⋯</button>
-                {agendaMenuId === agenda.id && <div className="absolute right-0 z-20 mt-1 w-48 rounded-lg border bg-white p-1 shadow-lg">
-                  <button type="button" className="w-full rounded px-3 py-2 text-left text-sm hover:bg-slate-50" onClick={() => { setSelectedAgendaId(agenda.id); setAgendaDetailOpen(true); setAgendaMenuId(""); }}>Detail / Hasil</button>
-                  {agenda.status === "DRAFT" && <button type="button" className="w-full rounded px-3 py-2 text-left text-sm hover:bg-slate-50" onClick={() => { setSelectedAgendaId(agenda.id); setAgendaEditOpen(true); setAgendaMenuId(""); }}>Edit Agenda</button>}
-                  {agenda.status === "DRAFT" && <button type="button" className="w-full rounded px-3 py-2 text-left text-sm font-medium text-emerald-700 hover:bg-emerald-50" onClick={() => { setSelectedAgendaId(agenda.id); setPublishConfirmOpen(true); setAgendaMenuId(""); }}>Publish Agenda</button>}
-                  {agenda.status === "PUBLISHED" && <button type="button" className="w-full rounded px-3 py-2 text-left text-sm hover:bg-slate-50" onClick={() => { void navigator.clipboard.writeText(window.location.origin + "/safety-talk-post-test?agenda=" + agenda.id); toast({title:"Link berhasil disalin",variant:"success"}); setAgendaMenuId(""); }}>Salin Link Peserta</button>}
-                  {agenda.status === "DRAFT" && <button type="button" className="w-full rounded px-3 py-2 text-left text-sm text-red-600 hover:bg-red-50" onClick={() => { setSelectedAgendaId(agenda.id); setDeleteConfirmOpen(true); setAgendaMenuId(""); }}>Hapus Agenda</button>}
-                </div>}
-              </div>
+              <button type="button" aria-label="Menu aksi agenda" aria-expanded={agendaMenuId === agenda.id} onClick={() => setAgendaMenuId(current => current === agenda.id ? "" : agenda.id)} className="h-9 w-9 shrink-0 rounded-md border text-lg hover:bg-slate-50">⋯</button>
             </div></td>
-          </tr>)}</tbody></table></div>}
+          </tr>{agendaMenuId === agenda.id && <tr className="border-t bg-slate-50"><td colSpan={6} className="px-3 py-3"><div className="flex flex-wrap gap-2">
+            <Button size="sm" variant="outline" onClick={() => { setSelectedAgendaId(agenda.id); setAgendaDetailOpen(true); setAgendaMenuId(""); }}>Detail / Hasil</Button>
+            {agenda.status === "DRAFT" && <Button size="sm" variant="outline" onClick={() => { setSelectedAgendaId(agenda.id); setAgendaEditOpen(true); setAgendaMenuId(""); }}>Edit Agenda</Button>}
+            {agenda.status === "DRAFT" && <Button size="sm" variant="outline" className="text-emerald-700" onClick={() => { setSelectedAgendaId(agenda.id); setPublishConfirmOpen(true); setAgendaMenuId(""); }}>Publish Agenda</Button>}
+            {agenda.status === "PUBLISHED" && <Button size="sm" variant="outline" onClick={() => { void navigator.clipboard.writeText(window.location.origin + "/safety-talk-post-test?agenda=" + agenda.id); toast({title:"Link berhasil disalin",variant:"success"}); setAgendaMenuId(""); }}>Salin Link Peserta</Button>}
+            {agenda.status === "DRAFT" && <Button size="sm" variant="outline" className="text-red-600" onClick={() => { setSelectedAgendaId(agenda.id); setDeleteConfirmOpen(true); setAgendaMenuId(""); }}>Hapus Agenda</Button>}
+            <Button size="sm" variant="ghost" onClick={() => setAgendaMenuId("")}>Tutup</Button>
+          </div></td></tr>}</React.Fragment>)}</tbody></table></div>
+          {agendaPageCount > 1 && <div className="flex flex-wrap items-center justify-between gap-3 border-t px-3 py-3"><p className="text-xs text-muted-foreground">Menampilkan {(agendaPage - 1) * agendaPageSize + 1}–{Math.min(agendaPage * agendaPageSize, agendas.length)} dari {agendas.length} agenda</p><div className="flex items-center gap-2"><Button type="button" size="sm" variant="outline" disabled={agendaPage === 1} onClick={() => { setAgendaPage(page => Math.max(1, page - 1)); setAgendaMenuId(""); }}>Sebelumnya</Button><span className="text-sm tabular-nums">Halaman {agendaPage} / {agendaPageCount}</span><Button type="button" size="sm" variant="outline" disabled={agendaPage === agendaPageCount} onClick={() => { setAgendaPage(page => Math.min(agendaPageCount, page + 1)); setAgendaMenuId(""); }}>Berikutnya</Button></div></div>}}
       </section>}
 
       {wizardOpen && canManage && <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-3 sm:p-6" role="dialog" aria-modal="true" aria-labelledby="safety-talk-wizard-title">
