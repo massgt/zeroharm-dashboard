@@ -26,6 +26,7 @@ const emptyQuestion = (): Question => ({
   questionText: "", options: [{ key: "A", text: "" }, { key: "B", text: "" }, { key: "C", text: "" }, { key: "D", text: "" }],
   correctOptionKey: "A", weight: "",
 });
+const shiftLabel = (shift: Agenda["shift"]) => shift === "DAY" ? "Shift 1" : shift === "MOBILE" ? "Tim Mobile" : "Shift 2";
 const formatDuration = (seconds: number) => { const hours = Math.floor(seconds / 3600); const minutes = Math.floor((seconds % 3600) / 60); const remaining = seconds % 60; return [hours, minutes, remaining].map(value => String(value).padStart(2, "0")).join(":"); };
 const formatDate = (value: string) => {
   const [year, month, day] = value.slice(0, 10).split("-").map(Number);
