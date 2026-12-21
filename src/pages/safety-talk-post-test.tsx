@@ -109,7 +109,12 @@ export default function SafetyTalkPostTest() {
     setEditSpeakerNik(selectedAgenda.speakerNik ?? "");
     setEditEventDate(selectedAgenda.eventDate.slice(0, 10));
     setEditShift(selectedAgenda.shift);
-  }, [selectedAgendaId, selectedAgenda?.id]);
+    if (selectedAgenda.speakerNik && !speakers.some(item => item.nik === selectedAgenda.speakerNik)) {
+      customFetch<{ speaker: Speaker }>("/api/safety-talk-post-test/speakers/lookup?nik=" + encodeURIComponent(selectedAgenda.speakerNik), { responseType: "json", credentials: "include" })
+        .then(response => setSpeakers(current => current.some(item => item.nik === response.speaker.nik) ? current : [...current, response.speaker]))
+        .catch(() => undefined);
+    }
+  }, [selectedAgendaId, selectedAgenda?.id, speakers]);
 
   useEffect(() => {
     if (!selectedAgenda || selectedAgenda.status !== "DRAFT") return;
