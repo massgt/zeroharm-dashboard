@@ -425,6 +425,7 @@ export default function SafetyTalkPostTest() {
             <Button size="sm" variant="ghost" onClick={() => setAgendaMenuId("")}>Tutup</Button>
           </div></td></tr>}</Fragment>)}</tbody></table></div>
           {agendaPageCount > 1 && <div className="flex flex-wrap items-center justify-between gap-3 border-t px-3 py-3"><p className="text-xs text-muted-foreground">Menampilkan {(agendaPage - 1) * agendaPageSize + 1}–{Math.min(agendaPage * agendaPageSize, agendas.length)} dari {agendas.length} agenda</p><div className="flex items-center gap-2"><Button type="button" size="sm" variant="outline" disabled={agendaPage === 1} onClick={() => { setAgendaPage(page => Math.max(1, page - 1)); setAgendaMenuId(""); }}>Sebelumnya</Button><span className="text-sm tabular-nums">Halaman {agendaPage} / {agendaPageCount}</span><Button type="button" size="sm" variant="outline" disabled={agendaPage === agendaPageCount} onClick={() => { setAgendaPage(page => Math.min(agendaPageCount, page + 1)); setAgendaMenuId(""); }}>Berikutnya</Button></div></div>}
+        </div>}
       </section>}
 
       {wizardOpen && canManage && <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-3 sm:p-6" role="dialog" aria-modal="true" aria-labelledby="safety-talk-wizard-title">
