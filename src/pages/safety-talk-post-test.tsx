@@ -19,6 +19,8 @@ type Agenda = {
 type Speaker = { nik: string; name: string; jabatan: string; department: string };
 type AgendaParticipant = { id: string; nik: string; participantName: string; jabatan: string; scorePercentage: string | number; durationSeconds: number; submittedAt: string };
 type AgendaReport = { participants: AgendaParticipant[] };
+type HistoryAnswer = { id: string; questionTextSnapshot: string; optionsSnapshot: Option[]; selectedOptionKey: string; correctOptionKeySnapshot: string; isCorrect: boolean };
+type HistoryEntry = Result & { id: string; agendaId: string; nik: string; participantName: string; agenda: Agenda | null; answers: HistoryAnswer[] };
 type TestAgenda = { id: string; title: string; speakerName: string; eventDate: string; shift: "DAY" | "NIGHT" | "MOBILE" };
 type PublicQuestion = { id: string; sequenceNo: number; questionText: string; options: Option[]; weight: string };
 type Result = { submittedAt: string; totalWeight: number; earnedWeight: number; scorePercentage: number; durationSeconds: number };
@@ -47,6 +49,9 @@ export default function SafetyTalkPostTest() {
   const [agendas, setAgendas] = useState<Agenda[]>([]);
   const [agendaReport, setAgendaReport] = useState<AgendaReport | null>(null);
   const [agendaReportLoading, setAgendaReportLoading] = useState(false);
+  const [myHistory, setMyHistory] = useState<HistoryEntry[]>([]);
+  const [historyLoading, setHistoryLoading] = useState(false);
+  const [expandedHistoryId, setExpandedHistoryId] = useState("");
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [uploadProgress, setUploadProgress] = useState<number | null>(null);
@@ -133,6 +138,7 @@ export default function SafetyTalkPostTest() {
   const publishedAgendas = useMemo(() => agendas.filter(item => item.status === "PUBLISHED"), [agendas]);
   const todayDate = new Date().toLocaleDateString("en-CA");
   const todayAgendas = useMemo(() => publishedAgendas.filter(item => item.eventDate.slice(0, 10) === todayDate), [publishedAgendas, todayDate]);
+  const historyByAgenda = useMemo(() => new Map(myHistory.map(item => [item.agendaId, item])), [myHistory]);
 
   async function loadAgendas() {
     setLoading(true);
@@ -372,6 +378,13 @@ export default function SafetyTalkPostTest() {
         <p className="mt-1 max-w-3xl text-xs leading-relaxed text-sky-100 sm:text-sm">Kelola agenda, susun soal, publikasikan Post Test, dan pantau hasil peserta.</p>
       </header>
 
+      {!isParticipantLink && <section className="rounded-2xl border bg-white p-4 shadow-sm sm:p-5">
+        <details>
+          <summary className="cursor-pointer list-none font-semibold">Riwayat Post Test sebelumnya <span className="ml-2 rounded-full bg-slate-100 px-2 py-0.5 text-xs">{myHistory.length}</span></summary>
+          {historyLoading ? <p className="mt-3 text-sm text-muted-foreground">Memuat riwayat...</p> : myHistory.length === 0 ? <p className="mt-3 text-sm text-muted-foreground">Belum ada riwayat pengerjaan Post Test.</p> : <div className="mt-3 space-y-2">{myHistory.map(item => <div key={item.id} className="rounded-lg border p-3"><div className="flex flex-wrap items-start justify-between gap-2"><div><p className="font-medium">{item.agenda?.title ?? "Materi Safety Talk"}</p><p className="text-xs text-muted-foreground">{item.agenda ? formatDate(item.agenda.eventDate) + " · " + shiftLabel(item.agenda.shift) : ""} · {new Date(item.submittedAt).toLocaleString("id-ID")}</p></div><div className="text-right"><p className="font-bold tabular-nums">{Number(item.scorePercentage).toFixed(2)}</p><p className="text-xs text-muted-foreground">{formatDuration(item.durationSeconds)}</p></div></div><div className="mt-2"><Button type="button" size="sm" variant="outline" onClick={() => setExpandedHistoryId(current => current === item.id ? "" : item.id)}>{expandedHistoryId === item.id ? "Tutup pembahasan" : "Lihat soal & jawaban"}</Button></div>{expandedHistoryId === item.id && <div className="mt-3 space-y-3 border-t pt-3">{item.answers.map((answer,index) => { const selected = answer.optionsSnapshot.find(option => option.key === answer.selectedOptionKey); const correct = answer.optionsSnapshot.find(option => option.key === answer.correctOptionKeySnapshot); return <div key={answer.id} className="rounded-lg bg-slate-50 p-3 text-sm"><p className="font-medium">{index+1}. {answer.questionTextSnapshot}</p><p className={answer.isCorrect ? "mt-2 text-emerald-700" : "mt-2 text-red-700"}>Jawaban Anda: {selected?.key ?? "-"} · {selected?.text ?? "-"}</p>{!answer.isCorrect && <p className="mt-1 text-emerald-700">Jawaban benar: {correct?.key ?? "-"} · {correct?.text ?? "-"}</p>}</div>; })}</div>}</div>)}</div>}
+        </details>
+      </section>}
+
       {canManage && !isParticipantLink && <section className="space-y-4">
         <form onSubmit={createAgenda} className="space-y-3 rounded-2xl border bg-white p-4 shadow-sm sm:p-5">
           <div><h2 className="text-lg font-semibold">Buat agenda</h2><p className="text-sm text-muted-foreground">HSE, Pengawas, dan PJO dapat membuat agenda sendiri.</p></div>
@@ -420,7 +433,7 @@ export default function SafetyTalkPostTest() {
         </> : <div className="rounded-lg bg-emerald-50 p-4 text-sm text-emerald-800">Agenda telah dipublikasikan. Link peserta: <span className="break-all font-medium">{window.location.origin}/safety-talk-post-test?agenda={selectedAgenda.id}</span></div>}
       </section>}
 
-      {!canManage && !isParticipantLink && <section className="space-y-3 rounded-2xl border bg-white p-4 shadow-sm sm:p-5"><div><h2 className="text-lg font-semibold">Agenda Post Test tersedia</h2><p className="text-sm text-muted-foreground">Pilih agenda untuk mulai mengerjakan. Setiap akun hanya dapat mengirim jawaban satu kali.</p></div>{loading ? <p className="text-sm">Memuat agenda...</p> : todayAgendas.length === 0 ? <p className="rounded-lg bg-slate-50 p-4 text-sm text-muted-foreground">Tidak ada Post Test Safety Talk yang dijadwalkan hari ini ({formatDate(todayDate)}).</p> : todayAgendas.map(agenda => <div key={agenda.id} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border p-4"><div><p className="font-medium">{agenda.title}</p><p className="text-xs text-muted-foreground">{formatDate(agenda.eventDate)} · {shiftLabel(agenda.shift)} · {agenda.speakerName}</p></div><Button type="button" onClick={() => void openTest(agenda.id)}>Buka Post Test</Button></div>)}</section>}
+      {!canManage && !isParticipantLink && <section className="space-y-3 rounded-2xl border bg-white p-4 shadow-sm sm:p-5"><div><h2 className="text-lg font-semibold">Agenda Post Test tersedia</h2><p className="text-sm text-muted-foreground">Pilih agenda untuk mulai mengerjakan. Setiap akun hanya dapat mengirim jawaban satu kali.</p></div>{loading ? <p className="text-sm">Memuat agenda...</p> : todayAgendas.length === 0 ? <p className="rounded-lg bg-slate-50 p-4 text-sm text-muted-foreground">Tidak ada Post Test Safety Talk yang dijadwalkan hari ini ({formatDate(todayDate)}).</p> : todayAgendas.map(agenda => { const completed = historyByAgenda.get(agenda.id); return <div key={agenda.id} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border p-4"><div><p className="font-medium">{agenda.title}</p><p className="text-xs text-muted-foreground">{formatDate(agenda.eventDate)} · {shiftLabel(agenda.shift)} · {agenda.speakerName}</p>{completed && <p className="mt-1 text-xs font-medium text-emerald-700">Sudah mengisi · Nilai {Number(completed.scorePercentage).toFixed(2)}</p>}</div>{completed ? <span className="rounded-full bg-emerald-100 px-3 py-1 text-xs font-semibold text-emerald-800">Selesai</span> : <Button type="button" onClick={() => void openTest(agenda.id)}>Buka Post Test</Button>}</div>; })}</section>}
 
 }
 
