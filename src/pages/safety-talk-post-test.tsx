@@ -17,6 +17,8 @@ type Agenda = {
   qrToken: string; createdByRole: string; publishedAt: string | null;
 };
 type Speaker = { nik: string; name: string; jabatan: string; department: string };
+type AgendaParticipant = { id: string; nik: string; participantName: string; jabatan: string; scorePercentage: string | number; durationSeconds: number; submittedAt: string };
+type AgendaReport = { participants: AgendaParticipant[] };
 type TestAgenda = { id: string; title: string; speakerName: string; eventDate: string; shift: "DAY" | "NIGHT" | "MOBILE" };
 type PublicQuestion = { id: string; sequenceNo: number; questionText: string; options: Option[]; weight: string };
 type Result = { submittedAt: string; totalWeight: number; earnedWeight: number; scorePercentage: number; durationSeconds: number };
@@ -42,6 +44,8 @@ export default function SafetyTalkPostTest() {
   const canManage = ["admin", "pjo", "supervisor"].includes(role);
   const isParticipantLink = Boolean(new URLSearchParams(window.location.search).get("agenda"));
   const [agendas, setAgendas] = useState<Agenda[]>([]);
+  const [agendaReport, setAgendaReport] = useState<AgendaReport | null>(null);
+  const [agendaReportLoading, setAgendaReportLoading] = useState(false);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [uploadProgress, setUploadProgress] = useState<number | null>(null);
@@ -73,6 +77,21 @@ export default function SafetyTalkPostTest() {
   const [testLoading, setTestLoading] = useState(false);
 
   const selectedAgenda = agendas.find(item => item.id === selectedAgendaId) ?? null;
+
+  useEffect(() => {
+    if (!selectedAgenda || selectedAgenda.status !== "PUBLISHED" || !canManage || isParticipantLink) {
+      setAgendaReport(null);
+      return;
+    }
+    let active = true;
+    setAgendaReportLoading(true);
+    customFetch<AgendaReport>("/api/safety-talk-post-test/agendas/" + selectedAgenda.id + "/report", { responseType: "json", credentials: "include" })
+      .then(response => { if (active) setAgendaReport(response); })
+      .catch(error => { if (active) toast({ title: "Hasil peserta belum dapat dimuat", description: safeErrorMessage(error, "Silakan coba kembali."), variant: "destructive" }); })
+      .finally(() => { if (active) setAgendaReportLoading(false); });
+    return () => { active = false; };
+  }, [selectedAgendaId, selectedAgenda?.status, canManage, isParticipantLink]);
+
 
   useEffect(() => {
     if (startedAt === null || result) return;
