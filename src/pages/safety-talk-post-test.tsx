@@ -49,6 +49,12 @@ export default function SafetyTalkPostTest() {
   const [speakerNik, setSpeakerNik] = useState("");
   const [manualSpeakerNik, setManualSpeakerNik] = useState("");
   const [speakerLookupLoading, setSpeakerLookupLoading] = useState(false);
+  const [editTitle, setEditTitle] = useState("");
+  const [editDescription, setEditDescription] = useState("");
+  const [editSpeakerNik, setEditSpeakerNik] = useState("");
+  const [editEventDate, setEditEventDate] = useState("");
+  const [editShift, setEditShift] = useState<Agenda["shift"]>("DAY");
+  const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
   const [eventDate, setEventDate] = useState(new Date().toLocaleDateString("en-CA"));
   const [shift, setShift] = useState<Agenda["shift"]>("DAY");
   const [participantQuestions, setParticipantQuestions] = useState<PublicQuestion[]>([]);
@@ -58,6 +64,15 @@ export default function SafetyTalkPostTest() {
   const [testLoading, setTestLoading] = useState(false);
 
   const selectedAgenda = agendas.find(item => item.id === selectedAgendaId) ?? null;
+
+  useEffect(() => {
+    if (!selectedAgenda) return;
+    setEditTitle(selectedAgenda.title);
+    setEditDescription(selectedAgenda.description ?? "");
+    setEditSpeakerNik(selectedAgenda.speakerNik ?? "");
+    setEditEventDate(selectedAgenda.eventDate.slice(0, 10));
+    setEditShift(selectedAgenda.shift);
+  }, [selectedAgendaId, selectedAgenda?.id]);
 
   useEffect(() => {
     if (!selectedAgenda || selectedAgenda.status !== "DRAFT") return;
@@ -114,6 +129,36 @@ export default function SafetyTalkPostTest() {
     const agendaId = new URLSearchParams(window.location.search).get("agenda");
     if (isAuthenticated && !canManage && agendaId) void openTest(agendaId);
   }, [isAuthenticated, canManage]);
+
+  async function updateAgenda() {
+    if (!selectedAgenda || selectedAgenda.status !== "DRAFT") return;
+    setSaving(true);
+    try {
+      const response = await customFetch<{ agenda: Agenda }>("/api/safety-talk-post-test/agendas/" + selectedAgenda.id, {
+        method: "PUT",
+        body: JSON.stringify({ title: editTitle, description: editDescription, speakerNik: editSpeakerNik, eventDate: editEventDate, shift: editShift }),
+        responseType: "json", credentials: "include",
+      });
+      setAgendas(current => current.map(item => item.id === response.agenda.id ? response.agenda : item));
+      toast({ title: "Materi berhasil diperbarui", description: "Informasi materi Safety Talk telah disimpan.", variant: "success" });
+    } catch (error) {
+      toast({ title: "Materi gagal diperbarui", description: safeErrorMessage(error, "Periksa kembali data materi."), variant: "destructive" });
+    } finally { setSaving(false); }
+  }
+
+  async function deleteAgenda() {
+    if (!selectedAgenda) return;
+    setSaving(true);
+    try {
+      await customFetch("/api/safety-talk-post-test/agendas/" + selectedAgenda.id, { method: "DELETE", responseType: "json", credentials: "include" });
+      setAgendas(current => current.filter(item => item.id !== selectedAgenda.id));
+      setSelectedAgendaId("");
+      setDeleteConfirmOpen(false);
+      toast({ title: "Materi berhasil dihapus", description: "Materi Draft telah dihapus.", variant: "success" });
+    } catch (error) {
+      toast({ title: "Materi tidak dapat dihapus", description: safeErrorMessage(error, "Materi yang memiliki data peserta tidak dapat dihapus."), variant: "destructive" });
+    } finally { setSaving(false); }
+  }
 
   async function createAgenda(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -258,7 +303,7 @@ export default function SafetyTalkPostTest() {
         <p className="mt-1 max-w-3xl text-xs leading-relaxed text-sky-100 sm:text-sm">Kelola agenda, susun soal, publikasikan Post Test, dan pantau hasil peserta.</p>
       </header>
 
-      {canManage && <section className="grid gap-4 xl:grid-cols-[minmax(0,0.88fr)_minmax(0,1.12fr)]">
+      {canManage && <section className="space-y-4">
         <form onSubmit={createAgenda} className="space-y-3 rounded-2xl border bg-white p-4 shadow-sm sm:p-5">
           <div><h2 className="text-lg font-semibold">Buat agenda</h2><p className="text-sm text-muted-foreground">HSE, Pengawas, dan PJO dapat membuat agenda sendiri.</p></div>
           <label className="block space-y-1 text-sm font-medium">Judul materi Safety Talk<Input value={title} onChange={event => setTitle(event.target.value)} required maxLength={200} placeholder="Contoh: Safety Talk Defensive Driving" /></label>
@@ -280,6 +325,19 @@ export default function SafetyTalkPostTest() {
       </section>}
 
       {canManage && selectedAgenda && <section className="space-y-4 rounded-2xl border bg-white p-4 shadow-sm sm:p-5">
+        <div className="flex flex-wrap items-start justify-between gap-3"><div><h2 className="text-lg font-semibold">Detail materi: {selectedAgenda.title}</h2><p className="text-sm text-muted-foreground">{selectedAgenda.status === "DRAFT" ? "Periksa informasi materi dan kelola soal sebelum dipublikasikan." : "Materi sudah dipublikasikan. Soal terkunci."}</p></div><span className={`rounded-full px-3 py-1 text-xs font-semibold ${selectedAgenda.status === "PUBLISHED" ? "bg-emerald-100 text-emerald-800" : "bg-amber-100 text-amber-800"}`}>{selectedAgenda.status === "PUBLISHED" ? "Published" : "Draft"}</span></div>
+        {selectedAgenda.status === "DRAFT" && <div className="space-y-3 rounded-xl border bg-slate-50/60 p-3 sm:p-4">
+          <h3 className="text-sm font-semibold">Informasi materi</h3>
+          <label className="block space-y-1 text-sm font-medium">Judul materi<Input value={editTitle} onChange={event => setEditTitle(event.target.value)} maxLength={200} /></label>
+          <label className="block space-y-1 text-sm font-medium">Deskripsi<textarea className="min-h-16 w-full rounded-lg border p-2.5 text-sm" value={editDescription} onChange={event => setEditDescription(event.target.value)} /></label>
+          <div className="grid gap-3 sm:grid-cols-3">
+            <label className="block space-y-1 text-sm font-medium">Pembicara<select className="h-10 w-full rounded-md border bg-background px-3" value={editSpeakerNik} onChange={event => setEditSpeakerNik(event.target.value)}><option value="">Pilih pembicara</option>{speakers.map(speaker => <option key={speaker.nik} value={speaker.nik}>{speaker.name} - {speaker.nik}</option>)}</select></label>
+            <label className="block space-y-1 text-sm font-medium">Tanggal<Input type="date" value={editEventDate} onChange={event => setEditEventDate(event.target.value)} /></label>
+            <label className="block space-y-1 text-sm font-medium">Shift<select className="h-10 w-full rounded-md border bg-background px-3" value={editShift} onChange={event => setEditShift(event.target.value as Agenda["shift"])}><option value="DAY">Shift 1</option><option value="MOBILE">Tim Mobile</option><option value="NIGHT">Shift 2</option></select></label>
+          </div>
+          <div className="flex flex-wrap justify-end gap-2"><Button type="button" variant="outline" onClick={() => setDeleteConfirmOpen(true)} disabled={saving}>Hapus materi</Button><Button type="button" onClick={() => void updateAgenda()} disabled={saving || !editTitle.trim() || !editSpeakerNik}>Simpan perubahan</Button></div>
+        </div>}
+        {selectedAgenda.status === "PUBLISHED" && <div className="rounded-xl border bg-slate-50 p-3 sm:p-4"><p className="text-sm font-medium">Akses peserta</p><p className="mt-1 break-all text-xs text-muted-foreground">{window.location.origin}/safety-talk-post-test?agenda={selectedAgenda.id}</p><div className="mt-3 flex flex-wrap gap-2"><Button type="button" size="sm" variant="outline" onClick={() => { void navigator.clipboard.writeText(window.location.origin + "/safety-talk-post-test?agenda=" + selectedAgenda.id); toast({ title: "Link berhasil disalin", description: "Bagikan link atau QR Code kepada peserta.", variant: "success" }); }}><Clipboard className="mr-2 h-4 w-4" />Salin link</Button><Button type="button" size="sm" variant="outline" onClick={async () => { try { const blob = await customFetch<Blob>("/api/safety-talk-post-test/agendas/" + selectedAgenda.id + "/export", { responseType: "blob", credentials: "include" }); const url = URL.createObjectURL(blob); const anchor = document.createElement("a"); anchor.href = url; anchor.download = "Post_Test_" + selectedAgenda.title.replace(/[^a-zA-Z0-9_-]/g, "_") + ".xlsx"; anchor.click(); URL.revokeObjectURL(url); toast({ title: "Export berhasil", description: "Laporan Post Test berhasil diunduh.", variant: "success" }); } catch (error) { toast({ title: "Export gagal", description: safeErrorMessage(error, "Terjadi kesalahan."), variant: "destructive" }); } }}><FileSpreadsheet className="mr-2 h-4 w-4" />Export hasil</Button></div></div>}
         <div className="flex flex-wrap items-start justify-between gap-3"><div><h2 className="text-lg font-semibold">Kelola soal: {selectedAgenda.title}</h2><p className="text-sm text-muted-foreground">{selectedAgenda.status === "DRAFT" ? "Minimal 5 soal. Jumlah soal dapat ditambah sesuai kebutuhan." : "Agenda sudah dipublikasikan; soal terkunci."}</p></div><span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold">{questions.length} soal</span></div>
         {selectedAgenda.status === "DRAFT" ? <>
           <div className="flex flex-wrap gap-2"><Button type="button" variant="outline" onClick={downloadTemplate}><Download className="mr-2 h-4 w-4" />Unduh template Excel</Button><label className={`inline-flex h-10 items-center rounded-md border px-4 text-sm font-medium transition-colors ${saving ? "cursor-not-allowed opacity-60" : "cursor-pointer hover:bg-slate-50"}`}><Upload className="mr-2 h-4 w-4" />{uploadProgress !== null ? "Mengupload..." : "Upload soal Excel"}<input type="file" accept=".xlsx" disabled={saving} className="hidden" onChange={event => { void importQuestions(event.target.files?.[0]); event.target.value = ""; }} /></label><Button type="button" variant="outline" onClick={() => setQuestions(current => [...current, emptyQuestion()])}><Plus className="mr-2 h-4 w-4" />Tambah soal</Button></div>
@@ -291,7 +349,7 @@ export default function SafetyTalkPostTest() {
 
       {!canManage && <section className="space-y-3 rounded-2xl border bg-white p-4 shadow-sm sm:p-5"><div><h2 className="text-lg font-semibold">Agenda Post Test tersedia</h2><p className="text-sm text-muted-foreground">Pilih agenda untuk mulai mengerjakan. Setiap akun hanya dapat mengirim jawaban satu kali.</p></div>{loading ? <p className="text-sm">Memuat agenda...</p> : publishedAgendas.map(agenda => <div key={agenda.id} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border p-4"><div><p className="font-medium">{agenda.title}</p><p className="text-xs text-muted-foreground">{formatDate(agenda.eventDate)} · {agenda.speakerName}</p></div><Button type="button" onClick={() => void openTest(agenda.id)}>Buka Post Test</Button></div>)}</section>}
 
-      {canManage && <section className="rounded-2xl border bg-white p-4 shadow-sm sm:p-5"><h2 className="text-lg font-semibold">Akses peserta</h2><p className="mt-1 text-sm text-muted-foreground">Link agenda dapat dibagikan kepada peserta. QR Code fisik akan ditambahkan setelah pustaka QR yang sesuai masuk ke dependensi frontend.</p>{publishedAgendas.map(agenda => <div key={agenda.id} className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-lg border p-3"><div><p className="font-medium">{agenda.title}</p><p className="break-all text-xs text-muted-foreground">{window.location.origin}/safety-talk-post-test?agenda={agenda.id}</p></div><div className="flex flex-wrap gap-2"><Button type="button" size="sm" variant="outline" onClick={() => { void navigator.clipboard.writeText(window.location.origin + "/safety-talk-post-test?agenda=" + agenda.id); toast({ title: "Link agenda disalin", description: "Link siap dibagikan kepada peserta.", variant: "success" }); }}><Clipboard className="mr-2 h-4 w-4" />Salin link</Button><Button type="button" size="sm" variant="outline" onClick={async () => { try { const blob = await customFetch<Blob>("/api/safety-talk-post-test/agendas/" + agenda.id + "/export", { responseType: "blob", credentials: "include" }); const url = URL.createObjectURL(blob); const anchor = document.createElement("a"); anchor.href = url; anchor.download = "Post_Test_" + agenda.title.replace(/[^a-zA-Z0-9_-]/g, "_") + ".xlsx"; anchor.click(); URL.revokeObjectURL(url); toast({ title: "Export berhasil", description: "Laporan Post Test berhasil diunduh.", variant: "success" }); } catch (error) { toast({ title: "Export gagal", description: safeErrorMessage(error, "Terjadi kesalahan. Silakan coba kembali."), variant: "destructive" }); } }}><FileSpreadsheet className="mr-2 h-4 w-4" />Export hasil</Button></div></div>)}</section>}
+}
 
       <AlertDialog open={publishConfirmOpen} onOpenChange={setPublishConfirmOpen}>
         <AlertDialogContent className="max-w-[calc(100%-2rem)] rounded-2xl sm:max-w-md">
@@ -304,6 +362,13 @@ export default function SafetyTalkPostTest() {
             <AlertDialogCancel disabled={saving}>Batal</AlertDialogCancel>
             <AlertDialogAction disabled={saving} onClick={event => { event.preventDefault(); setPublishConfirmOpen(false); void publishAgenda(); }}>{saving ? "Memproses..." : "Ya, publikasikan"}</AlertDialogAction>
           </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      <AlertDialog open={deleteConfirmOpen} onOpenChange={setDeleteConfirmOpen}>
+        <AlertDialogContent className="max-w-[calc(100%-2rem)] rounded-2xl sm:max-w-md">
+          <AlertDialogHeader><AlertDialogTitle>Hapus materi Safety Talk?</AlertDialogTitle><AlertDialogDescription>Materi Draft "{selectedAgenda?.title}" akan dihapus. Materi yang sudah memiliki peserta tidak dapat dihapus agar riwayat nilai tetap aman.</AlertDialogDescription></AlertDialogHeader>
+          <AlertDialogFooter><AlertDialogCancel disabled={saving}>Batal</AlertDialogCancel><AlertDialogAction disabled={saving} onClick={event => { event.preventDefault(); void deleteAgenda(); }}>{saving ? "Menghapus..." : "Ya, hapus materi"}</AlertDialogAction></AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
 
