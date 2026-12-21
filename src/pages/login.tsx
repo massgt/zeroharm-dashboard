@@ -13,6 +13,8 @@ export default function Login() {
   const { toast } = useToast();
   const { login, changePassword, isAuthenticated, mustChangePassword, role, loading } = useAuth();
   const [, setLocation] = useLocation();
+  const requestedReturnTo = new URLSearchParams(window.location.search).get("returnTo");
+  const returnTo = requestedReturnTo && requestedReturnTo.startsWith("/") && !requestedReturnTo.startsWith("//") ? requestedReturnTo : "/";
   const [nik, setNik] = useState("");
   const [password, setPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
@@ -24,8 +26,8 @@ export default function Login() {
   const [forgotPasswordOpen, setForgotPasswordOpen] = useState(false);
 
   useEffect(() => {
-    if (!loading && isAuthenticated && !mustChangePassword) setLocation("/");
-  }, [loading, isAuthenticated, mustChangePassword, setLocation]);
+    if (!loading && isAuthenticated && !mustChangePassword) setLocation(returnTo);
+  }, [loading, isAuthenticated, mustChangePassword, returnTo, setLocation]);
 
   async function handleLogin(event: FormEvent<HTMLFormElement>) {
     event.preventDefault(); setError(""); setSubmitting(true);
@@ -46,7 +48,7 @@ export default function Login() {
     try {
       await changePassword(password, newPassword);
       toast({ title: "Password berhasil diperbarui", description: "Silakan lanjut menggunakan dashboard." });
-      setLocation("/");
+      setLocation(returnTo);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Gagal memperbarui password.");
     } finally { setSubmitting(false); }
