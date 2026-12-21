@@ -38,6 +38,7 @@ export default function SafetyTalkPostTest() {
   const [, setLocation] = useLocation();
   const { toast } = useToast();
   const canManage = ["admin", "pjo", "supervisor"].includes(role);
+  const isParticipantLink = Boolean(new URLSearchParams(window.location.search).get("agenda"));
   const [agendas, setAgendas] = useState<Agenda[]>([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -135,7 +136,7 @@ export default function SafetyTalkPostTest() {
 
   useEffect(() => {
     const agendaId = new URLSearchParams(window.location.search).get("agenda");
-    if (isAuthenticated && !canManage && agendaId) void openTest(agendaId);
+    if (isAuthenticated && agendaId) void openTest(agendaId);
   }, [isAuthenticated, canManage]);
 
   async function updateAgenda() {
@@ -311,7 +312,7 @@ export default function SafetyTalkPostTest() {
         <p className="mt-1 max-w-3xl text-xs leading-relaxed text-sky-100 sm:text-sm">Kelola agenda, susun soal, publikasikan Post Test, dan pantau hasil peserta.</p>
       </header>
 
-      {canManage && <section className="space-y-4">
+      {canManage && !isParticipantLink && <section className="space-y-4">
         <form onSubmit={createAgenda} className="space-y-3 rounded-2xl border bg-white p-4 shadow-sm sm:p-5">
           <div><h2 className="text-lg font-semibold">Buat agenda</h2><p className="text-sm text-muted-foreground">HSE, Pengawas, dan PJO dapat membuat agenda sendiri.</p></div>
           <label className="block space-y-1 text-sm font-medium">Judul materi Safety Talk<Input value={title} onChange={event => setTitle(event.target.value)} required maxLength={200} placeholder="Contoh: Safety Talk Defensive Driving" /></label>
@@ -332,7 +333,7 @@ export default function SafetyTalkPostTest() {
         </div>
       </section>}
 
-      {canManage && selectedAgenda && <section className="space-y-4 rounded-2xl border bg-white p-4 shadow-sm sm:p-5">
+      {canManage && !isParticipantLink && selectedAgenda && <section className="space-y-4 rounded-2xl border bg-white p-4 shadow-sm sm:p-5">
         <div className="flex flex-wrap items-start justify-between gap-3"><div><h2 className="text-lg font-semibold">Detail materi: {selectedAgenda.title}</h2><p className="text-sm text-muted-foreground">{selectedAgenda.status === "DRAFT" ? "Periksa informasi materi dan kelola soal sebelum dipublikasikan." : "Materi sudah dipublikasikan. Soal terkunci."}</p></div><span className={`rounded-full px-3 py-1 text-xs font-semibold ${selectedAgenda.status === "PUBLISHED" ? "bg-emerald-100 text-emerald-800" : "bg-amber-100 text-amber-800"}`}>{selectedAgenda.status === "PUBLISHED" ? "Published" : "Draft"}</span></div>
         {selectedAgenda.status === "DRAFT" && <div className="space-y-3 rounded-xl border bg-slate-50/60 p-3 sm:p-4">
           <h3 className="text-sm font-semibold">Informasi materi</h3>
@@ -355,7 +356,7 @@ export default function SafetyTalkPostTest() {
         </> : <div className="rounded-lg bg-emerald-50 p-4 text-sm text-emerald-800">Agenda telah dipublikasikan. Link peserta: <span className="break-all font-medium">{window.location.origin}/safety-talk-post-test?agenda={selectedAgenda.id}</span></div>}
       </section>}
 
-      {!canManage && <section className="space-y-3 rounded-2xl border bg-white p-4 shadow-sm sm:p-5"><div><h2 className="text-lg font-semibold">Agenda Post Test tersedia</h2><p className="text-sm text-muted-foreground">Pilih agenda untuk mulai mengerjakan. Setiap akun hanya dapat mengirim jawaban satu kali.</p></div>{loading ? <p className="text-sm">Memuat agenda...</p> : publishedAgendas.map(agenda => <div key={agenda.id} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border p-4"><div><p className="font-medium">{agenda.title}</p><p className="text-xs text-muted-foreground">{formatDate(agenda.eventDate)} · {agenda.speakerName}</p></div><Button type="button" onClick={() => void openTest(agenda.id)}>Buka Post Test</Button></div>)}</section>}
+      {!canManage && !isParticipantLink && <section className="space-y-3 rounded-2xl border bg-white p-4 shadow-sm sm:p-5"><div><h2 className="text-lg font-semibold">Agenda Post Test tersedia</h2><p className="text-sm text-muted-foreground">Pilih agenda untuk mulai mengerjakan. Setiap akun hanya dapat mengirim jawaban satu kali.</p></div>{loading ? <p className="text-sm">Memuat agenda...</p> : publishedAgendas.map(agenda => <div key={agenda.id} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border p-4"><div><p className="font-medium">{agenda.title}</p><p className="text-xs text-muted-foreground">{formatDate(agenda.eventDate)} · {agenda.speakerName}</p></div><Button type="button" onClick={() => void openTest(agenda.id)}>Buka Post Test</Button></div>)}</section>}
 
 }
 
