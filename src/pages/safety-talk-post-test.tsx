@@ -435,7 +435,6 @@ export default function SafetyTalkPostTest() {
 
       {!canManage && !isParticipantLink && <section className="space-y-3 rounded-2xl border bg-white p-4 shadow-sm sm:p-5"><div><h2 className="text-lg font-semibold">Agenda Post Test tersedia</h2><p className="text-sm text-muted-foreground">Pilih agenda untuk mulai mengerjakan. Setiap akun hanya dapat mengirim jawaban satu kali.</p></div>{loading ? <p className="text-sm">Memuat agenda...</p> : todayAgendas.length === 0 ? <p className="rounded-lg bg-slate-50 p-4 text-sm text-muted-foreground">Tidak ada Post Test Safety Talk yang dijadwalkan hari ini ({formatDate(todayDate)}).</p> : todayAgendas.map(agenda => { const completed = historyByAgenda.get(agenda.id); return <div key={agenda.id} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border p-4"><div><p className="font-medium">{agenda.title}</p><p className="text-xs text-muted-foreground">{formatDate(agenda.eventDate)} · {shiftLabel(agenda.shift)} · {agenda.speakerName}</p>{completed && <p className="mt-1 text-xs font-medium text-emerald-700">Sudah mengisi · Nilai {Number(completed.scorePercentage).toFixed(2)}</p>}</div>{completed ? <span className="rounded-full bg-emerald-100 px-3 py-1 text-xs font-semibold text-emerald-800">Selesai</span> : <Button type="button" onClick={() => void openTest(agenda.id)}>Buka Post Test</Button>}</div>; })}</section>}
 
-}
 
       <AlertDialog open={publishConfirmOpen} onOpenChange={setPublishConfirmOpen}>
         <AlertDialogContent className="max-w-[calc(100%-2rem)] rounded-2xl sm:max-w-md">
