@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { useLocation } from "wouter";
 import { customFetch } from "@/api-client/custom-fetch";
 import { useAuth } from "@/auth/auth-context";
 import { Button } from "@/components/ui/button";
@@ -33,7 +34,8 @@ const safeErrorMessage = (error: unknown, fallback: string) => {
 };
 
 export default function SafetyTalkPostTest() {
-  const { role, isAuthenticated } = useAuth();
+  const { role, isAuthenticated, loading: authLoading } = useAuth();
+  const [, setLocation] = useLocation();
   const { toast } = useToast();
   const canManage = ["admin", "pjo", "supervisor"].includes(role);
   const [agendas, setAgendas] = useState<Agenda[]>([]);
@@ -122,8 +124,14 @@ export default function SafetyTalkPostTest() {
   }
 
   useEffect(() => {
-    if (isAuthenticated) void loadAgendas();
-  }, [isAuthenticated]);
+    if (authLoading) return;
+    if (!isAuthenticated) {
+      const returnTo = window.location.pathname + window.location.search;
+      setLocation("/login?returnTo=" + encodeURIComponent(returnTo));
+      return;
+    }
+    void loadAgendas();
+  }, [authLoading, isAuthenticated, setLocation]);
 
   useEffect(() => {
     const agendaId = new URLSearchParams(window.location.search).get("agenda");
@@ -293,7 +301,7 @@ export default function SafetyTalkPostTest() {
     } finally { setTestLoading(false); }
   }
 
-  if (!isAuthenticated) return <div className="rounded-xl border bg-white p-6">Silakan login untuk mengakses Safety Talk &amp; Post Test.</div>;
+  if (!isAuthenticated) return <div className="rounded-xl border bg-white p-6 text-sm text-muted-foreground">Mengalihkan ke halaman login...</div>;
 
   return (
     <div className="mx-auto max-w-6xl space-y-4 sm:space-y-5">
