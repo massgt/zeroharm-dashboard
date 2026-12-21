@@ -2,12 +2,14 @@ import { useEffect, useMemo, useState } from "react";
 import { customFetch } from "@/api-client/custom-fetch";
 import { useAuth } from "@/auth/auth-context";
 import { Button } from "@/components/ui/button";
+import { Progress } from "@/components/ui/progress";
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { Input } from "@/components/ui/input";
 import { useToast } from "@/hooks/use-toast";
 import { Clipboard, Download, FileSpreadsheet, Plus, Send, Upload, X } from "lucide-react";
 
 type Option = { key: string; text: string };
-type Question = { questionText: string; options: Option[]; correctOptionKey: string; weight: number };
+type Question = { questionText: string; options: Option[]; correctOptionKey: string; weight: number | "" };
 type Agenda = {
   id: string; title: string; description: string | null; speakerName: string; speakerPosition: string | null;
   eventDate: string; shift: "DAY" | "NIGHT" | "MOBILE"; status: "DRAFT" | "PUBLISHED" | "ARCHIVED";
@@ -17,7 +19,7 @@ type PublicQuestion = { id: string; sequenceNo: number; questionText: string; op
 type Result = { submittedAt: string; totalWeight: number; earnedWeight: number; scorePercentage: number };
 const emptyQuestion = (): Question => ({
   questionText: "", options: [{ key: "A", text: "" }, { key: "B", text: "" }, { key: "C", text: "" }, { key: "D", text: "" }],
-  correctOptionKey: "A", weight: 1,
+  correctOptionKey: "A", weight: "",
 });
 const formatDate = (value: string) => {
   const [year, month, day] = value.slice(0, 10).split("-").map(Number);
@@ -36,6 +38,8 @@ export default function SafetyTalkPostTest() {
   const [agendas, setAgendas] = useState<Agenda[]>([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [uploadProgress, setUploadProgress] = useState<number | null>(null);
+  const [publishConfirmOpen, setPublishConfirmOpen] = useState(false);
   const [selectedAgendaId, setSelectedAgendaId] = useState("");
   const [questions, setQuestions] = useState<Question[]>([emptyQuestion(), emptyQuestion(), emptyQuestion(), emptyQuestion(), emptyQuestion()]);
   const [title, setTitle] = useState("");
@@ -109,10 +113,15 @@ export default function SafetyTalkPostTest() {
 
   async function saveQuestions() {
     if (!selectedAgendaId) return;
+    if (questions.some(question => question.weight === "" || !Number.isFinite(Number(question.weight)) || Number(question.weight) <= 0)) {
+      toast({ title: "Bobot nilai belum valid", description: "Isi bobot setiap soal dengan angka lebih dari 0.", variant: "destructive" });
+      return;
+    }
     setSaving(true);
     try {
+      const normalizedQuestions = questions.map(question => ({ ...question, weight: Number(question.weight) }));
       await customFetch("/api/safety-talk-post-test/agendas/" + selectedAgendaId + "/questions", {
-        method: "PUT", body: JSON.stringify({ questions }), responseType: "json", credentials: "include",
+        method: "PUT", body: JSON.stringify({ questions: normalizedQuestions }), responseType: "json", credentials: "include",
       });
       toast({ title: "Soal berhasil disimpan", description: questions.length + " soal tersimpan.", variant: "success" });
     } catch (error) {
@@ -125,12 +134,35 @@ export default function SafetyTalkPostTest() {
     const data = new FormData();
     data.append("file", file);
     setSaving(true);
+    setUploadProgress(0);
     try {
-      const body = await customFetch<{ imported: number }>("/api/safety-talk-post-test/agendas/" + selectedAgendaId + "/questions/import", { method: "POST", body: data, responseType: "json", credentials: "include" });
+      const body = await new Promise<{ imported: number }>((resolve, reject) => {
+        const request = new XMLHttpRequest();
+        request.open("POST", "/api/safety-talk-post-test/agendas/" + selectedAgendaId + "/questions/import");
+        request.withCredentials = true;
+        request.responseType = "json";
+        request.upload.onprogress = event => {
+          if (event.lengthComputable) setUploadProgress(Math.round((event.loaded / event.total) * 100));
+        };
+        request.onload = () => {
+          if (request.status >= 200 && request.status < 300) {
+            resolve(request.response as { imported: number });
+          } else {
+            const payload = request.response;
+            const message = payload && typeof payload === "object" && "message" in payload && typeof payload.message === "string" ? payload.message : "Server gagal memproses file Excel.";
+            reject(new Error(message));
+          }
+        };
+        request.onerror = () => reject(new Error("Koneksi upload terputus. Silakan coba kembali."));
+        request.onabort = () => reject(new Error("Upload dibatalkan."));
+        request.send(data);
+      });
+      const saved = await customFetch<{ questions: Array<Question & { id: string; sequenceNo: number; weight: string }> }>("/api/safety-talk-post-test/agendas/" + selectedAgendaId + "/manage-questions", { responseType: "json", credentials: "include" });
+      setQuestions(saved.questions.map(question => ({ questionText: question.questionText, options: question.options, correctOptionKey: question.correctOptionKey, weight: Number(question.weight) })));
       toast({ title: "Import soal berhasil", description: body.imported + " soal berhasil dimasukkan.", variant: "success" });
     } catch (error) {
       toast({ title: "Import soal gagal", description: safeErrorMessage(error, "Terjadi kesalahan. Silakan coba kembali."), variant: "destructive" });
-    } finally { setSaving(false); }
+    } finally { setSaving(false); setUploadProgress(null); }
   }
 
   async function downloadTemplate() {
@@ -149,7 +181,6 @@ export default function SafetyTalkPostTest() {
 
   async function publishAgenda() {
     if (!selectedAgendaId) return;
-    if (!window.confirm("Publish agenda sekarang? Soal tidak dapat diedit setelah dipublikasikan.")) return;
     setSaving(true);
     try {
       await customFetch("/api/safety-talk-post-test/agendas/" + selectedAgendaId + "/publish", { method: "POST", responseType: "json", credentials: "include" });
@@ -226,15 +257,30 @@ export default function SafetyTalkPostTest() {
       {canManage && selectedAgenda && <section className="space-y-4 rounded-2xl border bg-white p-4 shadow-sm sm:p-5">
         <div className="flex flex-wrap items-start justify-between gap-3"><div><h2 className="text-lg font-semibold">Kelola soal: {selectedAgenda.title}</h2><p className="text-sm text-muted-foreground">{selectedAgenda.status === "DRAFT" ? "Minimal 5 soal. Jumlah soal dapat ditambah sesuai kebutuhan." : "Agenda sudah dipublikasikan; soal terkunci."}</p></div><span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold">{questions.length} soal</span></div>
         {selectedAgenda.status === "DRAFT" ? <>
-          <div className="flex flex-wrap gap-2"><Button type="button" variant="outline" onClick={downloadTemplate}><Download className="mr-2 h-4 w-4" />Unduh template Excel</Button><label className="inline-flex h-10 cursor-pointer items-center rounded-md border px-4 text-sm font-medium hover:bg-slate-50"><Upload className="mr-2 h-4 w-4" />Upload soal Excel<input type="file" accept=".xlsx" className="hidden" onChange={event => void importQuestions(event.target.files?.[0])} /></label><Button type="button" variant="outline" onClick={() => setQuestions(current => [...current, emptyQuestion()])}><Plus className="mr-2 h-4 w-4" />Tambah soal</Button></div>
-          {questions.map((question, index) => <div key={index} className="space-y-2.5 rounded-xl border border-slate-200 bg-slate-50/40 p-3 sm:p-4"><div className="flex items-center justify-between"><h3 className="font-semibold">Soal {index + 1}</h3>{questions.length > 5 && <Button type="button" variant="ghost" size="sm" onClick={() => setQuestions(current => current.filter((_, itemIndex) => itemIndex !== index))}><X className="h-4 w-4" />Hapus</Button>}</div><textarea className="min-h-16 w-full rounded-lg border p-2.5 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" placeholder="Tulis pertanyaan..." value={question.questionText} onChange={event => updateQuestion(index, { questionText: event.target.value })} /> <div className="grid gap-2 sm:grid-cols-2">{question.options.map(option => <label key={option.key} className="flex items-center gap-2"><span className="w-5 text-sm font-semibold">{option.key}.</span><Input value={option.text} placeholder={`Pilihan ${option.key}`} onChange={event => updateQuestion(index, { options: question.options.map(item => item.key === option.key ? { ...item, text: event.target.value } : item) })} /></label>)}</div><div className="grid gap-3 sm:grid-cols-2"><label className="block space-y-1 text-sm font-medium">Kunci jawaban<select className="h-10 w-full rounded-md border bg-background px-3" value={question.correctOptionKey} onChange={event => updateQuestion(index, { correctOptionKey: event.target.value })}>{question.options.map(option => <option key={option.key} value={option.key}>{option.key}</option>)}</select></label><label className="block space-y-1 text-sm font-medium">Bobot nilai<Input type="number" min="0.01" step="0.01" value={question.weight} onChange={event => updateQuestion(index, { weight: Number(event.target.value) })} /></label></div></div>)}
-          <div className="flex flex-wrap justify-end gap-2"><Button type="button" variant="outline" onClick={() => void saveQuestions()} disabled={saving || questions.length < 5}>Simpan soal</Button><Button type="button" onClick={() => void publishAgenda()} disabled={saving}>Publish agenda <Send className="ml-2 h-4 w-4" /></Button></div>
+          <div className="flex flex-wrap gap-2"><Button type="button" variant="outline" onClick={downloadTemplate}><Download className="mr-2 h-4 w-4" />Unduh template Excel</Button><label className={`inline-flex h-10 items-center rounded-md border px-4 text-sm font-medium transition-colors ${saving ? "cursor-not-allowed opacity-60" : "cursor-pointer hover:bg-slate-50"}`}><Upload className="mr-2 h-4 w-4" />{uploadProgress !== null ? "Mengupload..." : "Upload soal Excel"}<input type="file" accept=".xlsx" disabled={saving} className="hidden" onChange={event => { void importQuestions(event.target.files?.[0]); event.target.value = ""; }} /></label><Button type="button" variant="outline" onClick={() => setQuestions(current => [...current, emptyQuestion()])}><Plus className="mr-2 h-4 w-4" />Tambah soal</Button></div>
+          {uploadProgress !== null && <div className="space-y-2 rounded-xl border border-sky-100 bg-sky-50/70 p-3" role="status" aria-live="polite"><div className="flex items-center justify-between gap-3 text-sm"><span className="font-medium text-sky-900">Mengunggah dan memproses Excel</span><span className="tabular-nums font-semibold text-sky-800">{uploadProgress}%</span></div><Progress value={uploadProgress} className="h-2 bg-sky-100 [&>div]:bg-sky-600" /><p className="text-xs text-sky-700">Jangan tutup halaman sampai proses selesai.</p></div>}
+          {questions.map((question, index) => <div key={index} className="space-y-2.5 rounded-xl border border-slate-200 bg-slate-50/40 p-3 sm:p-4"><div className="flex items-center justify-between"><h3 className="font-semibold">Soal {index + 1}</h3>{questions.length > 5 && <Button type="button" variant="ghost" size="sm" onClick={() => setQuestions(current => current.filter((_, itemIndex) => itemIndex !== index))}><X className="h-4 w-4" />Hapus</Button>}</div><textarea className="min-h-16 w-full rounded-lg border p-2.5 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" placeholder="Tulis pertanyaan..." value={question.questionText} onChange={event => updateQuestion(index, { questionText: event.target.value })} /> <div className="grid gap-2 sm:grid-cols-2">{question.options.map(option => <label key={option.key} className="flex items-center gap-2"><span className="w-5 text-sm font-semibold">{option.key}.</span><Input value={option.text} placeholder={`Pilihan ${option.key}`} onChange={event => updateQuestion(index, { options: question.options.map(item => item.key === option.key ? { ...item, text: event.target.value } : item) })} /></label>)}</div><div className="grid gap-3 sm:grid-cols-2"><div className="space-y-2"><p className="text-sm font-medium">Kunci jawaban</p><div className="grid grid-cols-4 gap-2" role="group" aria-label={"Pilih kunci jawaban soal " + (index + 1)}>{question.options.map(option => <button key={option.key} type="button" aria-pressed={question.correctOptionKey === option.key} onClick={() => updateQuestion(index, { correctOptionKey: option.key })} className={`min-h-11 rounded-lg border text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 ${question.correctOptionKey === option.key ? "border-sky-600 bg-sky-600 text-white shadow-sm" : "border-slate-200 bg-white text-slate-700 hover:border-sky-300 hover:bg-sky-50"}`}>{option.key}</button>)}</div></div><label className="block space-y-1 text-sm font-medium">Bobot nilai<Input type="number" min="0.01" step="0.01" placeholder="20" value={question.weight} onChange={event => updateQuestion(index, { weight: event.target.value === "" ? "" : Number(event.target.value) })} /></label></div></div>)}
+          <div className="flex flex-wrap justify-end gap-2"><Button type="button" variant="outline" onClick={() => void saveQuestions()} disabled={saving || questions.length < 5}>Simpan soal</Button><Button type="button" onClick={() => setPublishConfirmOpen(true)} disabled={saving}>Publish agenda <Send className="ml-2 h-4 w-4" /></Button></div>
         </> : <div className="rounded-lg bg-emerald-50 p-4 text-sm text-emerald-800">Agenda telah dipublikasikan. Link peserta: <span className="break-all font-medium">{window.location.origin}/safety-talk-post-test?agenda={selectedAgenda.id}</span></div>}
       </section>}
 
       {!canManage && <section className="space-y-3 rounded-2xl border bg-white p-4 shadow-sm sm:p-5"><div><h2 className="text-lg font-semibold">Agenda Post Test tersedia</h2><p className="text-sm text-muted-foreground">Pilih agenda untuk mulai mengerjakan. Setiap akun hanya dapat mengirim jawaban satu kali.</p></div>{loading ? <p className="text-sm">Memuat agenda...</p> : publishedAgendas.map(agenda => <div key={agenda.id} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border p-4"><div><p className="font-medium">{agenda.title}</p><p className="text-xs text-muted-foreground">{formatDate(agenda.eventDate)} · {agenda.speakerName}</p></div><Button type="button" onClick={() => void openTest(agenda.id)}>Buka Post Test</Button></div>)}</section>}
 
       {canManage && <section className="rounded-2xl border bg-white p-4 shadow-sm sm:p-5"><h2 className="text-lg font-semibold">Akses peserta</h2><p className="mt-1 text-sm text-muted-foreground">Link agenda dapat dibagikan kepada peserta. QR Code fisik akan ditambahkan setelah pustaka QR yang sesuai masuk ke dependensi frontend.</p>{publishedAgendas.map(agenda => <div key={agenda.id} className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-lg border p-3"><div><p className="font-medium">{agenda.title}</p><p className="break-all text-xs text-muted-foreground">{window.location.origin}/safety-talk-post-test?agenda={agenda.id}</p></div><div className="flex flex-wrap gap-2"><Button type="button" size="sm" variant="outline" onClick={() => { void navigator.clipboard.writeText(window.location.origin + "/safety-talk-post-test?agenda=" + agenda.id); toast({ title: "Link agenda disalin", description: "Link siap dibagikan kepada peserta.", variant: "success" }); }}><Clipboard className="mr-2 h-4 w-4" />Salin link</Button><Button type="button" size="sm" variant="outline" onClick={async () => { try { const blob = await customFetch<Blob>("/api/safety-talk-post-test/agendas/" + agenda.id + "/export", { responseType: "blob", credentials: "include" }); const url = URL.createObjectURL(blob); const anchor = document.createElement("a"); anchor.href = url; anchor.download = "Post_Test_" + agenda.title.replace(/[^a-zA-Z0-9_-]/g, "_") + ".xlsx"; anchor.click(); URL.revokeObjectURL(url); toast({ title: "Export berhasil", description: "Laporan Post Test berhasil diunduh.", variant: "success" }); } catch (error) { toast({ title: "Export gagal", description: safeErrorMessage(error, "Terjadi kesalahan. Silakan coba kembali."), variant: "destructive" }); } }}><FileSpreadsheet className="mr-2 h-4 w-4" />Export hasil</Button></div></div>)}</section>}
+
+      <AlertDialog open={publishConfirmOpen} onOpenChange={setPublishConfirmOpen}>
+        <AlertDialogContent className="max-w-[calc(100%-2rem)] rounded-2xl sm:max-w-md">
+          <AlertDialogHeader>
+            <div className="mx-auto mb-1 flex h-12 w-12 items-center justify-center rounded-full bg-amber-50 text-amber-600 sm:mx-0"><Send className="h-5 w-5" /></div>
+            <AlertDialogTitle>Publikasikan agenda?</AlertDialogTitle>
+            <AlertDialogDescription>Agenda <span className="font-semibold text-foreground">{selectedAgenda?.title}</span> akan dapat diakses peserta. Setelah dipublikasikan, soal tidak dapat diedit kembali.</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={saving}>Batal</AlertDialogCancel>
+            <AlertDialogAction disabled={saving} onClick={event => { event.preventDefault(); setPublishConfirmOpen(false); void publishAgenda(); }}>{saving ? "Memproses..." : "Ya, publikasikan"}</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       {testAgendaId && <section className="space-y-3 rounded-2xl border bg-white p-4 shadow-sm sm:p-5"><div className="flex items-center justify-between"><h2 className="text-lg font-semibold">Pengerjaan Post Test</h2><Button type="button" variant="ghost" size="sm" onClick={() => { setTestAgendaId(""); setResult(null); }}><X className="mr-1 h-4 w-4" />Tutup</Button></div>{testLoading ? <p className="text-sm">Memuat soal...</p> : result ? <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-5"><p className="font-semibold text-emerald-900">Post Test telah dikirim</p><p className="mt-2 text-4xl font-bold text-emerald-800">{Number(result.scorePercentage).toFixed(2)}</p><p className="text-sm text-emerald-800">Nilai akhir · {result.earnedWeight} dari {result.totalWeight} bobot</p><p className="mt-2 text-xs text-emerald-700">Waktu submit: {new Date(result.submittedAt).toLocaleString("id-ID")}</p></div> : <><div className="space-y-4">{participantQuestions.map((question, index) => <div key={question.id} className="space-y-2.5 rounded-xl border border-slate-200 bg-slate-50/40 p-3 sm:p-4"><p className="font-medium">{index + 1}. {question.questionText}</p>{question.options.map(option => <label key={option.key} className={`flex cursor-pointer items-center gap-3 rounded-md border p-3 text-sm ${participantAnswers[question.id] === option.key ? "border-sky-400 bg-sky-50" : ""}`}><input type="radio" name={question.id} checked={participantAnswers[question.id] === option.key} onChange={() => setParticipantAnswers(current => ({ ...current, [question.id]: option.key }))} />{option.text}</label>)}</div>)}</div><Button type="button" className="w-full" disabled={testLoading || participantQuestions.some(question => !participantAnswers[question.id])} onClick={() => void submitTest()}>Kirim jawaban</Button></>}</section>}
     </div>
