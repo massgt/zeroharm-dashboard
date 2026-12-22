@@ -58,6 +58,7 @@ export default function SafetyTalkPostTest() {
   const [publishConfirmOpen, setPublishConfirmOpen] = useState(false);
   const [wizardOpen, setWizardOpen] = useState(false);
   const [wizardStep, setWizardStep] = useState<1 | 2>(1);
+  const [questionsSaved, setQuestionsSaved] = useState(false);
   const [agendaMenuId, setAgendaMenuId] = useState("");
   const [agendaPage, setAgendaPage] = useState(1);
   const agendaPageSize = 10;
@@ -237,6 +238,7 @@ export default function SafetyTalkPostTest() {
       });
       setAgendas(current => [response.agenda, ...current]);
       setSelectedAgendaId(response.agenda.id);
+      setQuestionsSaved(false);
       setWizardStep(2);
       toast({ title: "Informasi agenda tersimpan", description: "Lanjutkan ke tahap penyusunan soal.", variant: "success" });
     } catch (error) {
@@ -245,6 +247,7 @@ export default function SafetyTalkPostTest() {
   }
 
   function updateQuestion(index: number, update: Partial<Question>) {
+    setQuestionsSaved(false);
     setQuestions(current => current.map((question, itemIndex) => itemIndex === index ? { ...question, ...update } : question));
   }
 
@@ -260,11 +263,8 @@ export default function SafetyTalkPostTest() {
       await customFetch("/api/safety-talk-post-test/agendas/" + selectedAgendaId + "/questions", {
         method: "PUT", body: JSON.stringify({ questions: normalizedQuestions }), responseType: "json", credentials: "include",
       });
-      toast({ title: "Soal berhasil disimpan", description: questions.length + " soal tersimpan.", variant: "success" });
-      setWizardOpen(false);
-      setWizardStep(1);
-      setTitle(""); setDescription(""); setSpeakerNik(""); setManualSpeakerNik("");
-      setShowOtherSpeaker(false);
+      setQuestionsSaved(true);
+      toast({ title: "Soal berhasil disimpan", description: questions.length + " soal tersimpan. Agenda siap dipublikasikan.", variant: "success" });
     } catch (error) {
       toast({ title: "Soal gagal disimpan", description: safeErrorMessage(error, "Periksa kembali isian soal."), variant: "destructive" });
     } finally { setSaving(false); }
@@ -272,6 +272,7 @@ export default function SafetyTalkPostTest() {
 
   async function importQuestions(file: File | undefined) {
     if (!file || !selectedAgendaId) return;
+    setQuestionsSaved(false);
     const data = new FormData();
     data.append("file", file);
     setSaving(true);
@@ -326,6 +327,11 @@ export default function SafetyTalkPostTest() {
     try {
       await customFetch("/api/safety-talk-post-test/agendas/" + selectedAgendaId + "/publish", { method: "POST", responseType: "json", credentials: "include" });
       await loadAgendas();
+      setWizardOpen(false);
+      setWizardStep(1);
+      setQuestionsSaved(false);
+      setTitle(""); setDescription(""); setSpeakerNik(""); setManualSpeakerNik("");
+      setShowOtherSpeaker(false);
       toast({ title: "Agenda dipublikasikan", description: "Peserta sekarang dapat membuka Post Test.", variant: "success" });
     } catch (error) {
       toast({ title: "Agenda belum dapat dipublikasikan", description: safeErrorMessage(error, "Minimal lima soal harus tersimpan."), variant: "destructive" });
@@ -419,7 +425,7 @@ export default function SafetyTalkPostTest() {
           </tr>{agendaMenuId === agenda.id && <tr className="border-t bg-slate-50"><td colSpan={6} className="px-3 py-3"><div className="flex flex-wrap gap-2">
             <Button size="sm" variant="outline" onClick={() => { setSelectedAgendaId(agenda.id); setAgendaDetailOpen(true); setAgendaMenuId(""); }}>Detail / Hasil</Button>
             {agenda.status === "DRAFT" && <Button size="sm" variant="outline" onClick={() => { setSelectedAgendaId(agenda.id); setAgendaEditOpen(true); setAgendaMenuId(""); }}>Edit Agenda</Button>}
-            {agenda.status === "DRAFT" && <Button size="sm" variant="outline" className="text-emerald-700" onClick={() => { setSelectedAgendaId(agenda.id); setPublishConfirmOpen(true); setAgendaMenuId(""); }}>Publish Agenda</Button>}
+            
             {agenda.status === "PUBLISHED" && <Button size="sm" variant="outline" onClick={() => { void navigator.clipboard.writeText(window.location.origin + "/safety-talk-post-test?agenda=" + agenda.id); toast({title:"Link berhasil disalin",variant:"success"}); setAgendaMenuId(""); }}>Salin Link Peserta</Button>}
             {agenda.status === "DRAFT" && <Button size="sm" variant="outline" className="text-red-600" onClick={() => { setSelectedAgendaId(agenda.id); setDeleteConfirmOpen(true); setAgendaMenuId(""); }}>Hapus Agenda</Button>}
             <Button size="sm" variant="ghost" onClick={() => setAgendaMenuId("")}>Tutup</Button>
@@ -450,7 +456,7 @@ export default function SafetyTalkPostTest() {
               <p className="text-xs text-muted-foreground">Minimal 5 soal. Pastikan setiap pertanyaan, pilihan jawaban, kunci, dan bobot sudah terisi.</p>
             </div>}
           </div>
-          <div className="flex flex-wrap justify-between gap-2 border-t bg-slate-50 px-5 py-4 sm:px-7"><Button type="button" variant="outline" onClick={() => wizardStep === 1 ? setWizardOpen(false) : setWizardStep(1)}>{wizardStep === 1 ? "Batal" : "Kembali"}</Button>{wizardStep === 1 ? <Button type="submit" form="agenda-wizard-form" disabled={saving || !title.trim() || !speakerNik}>Lanjut ke Soal <span className="ml-2">→</span></Button> : <Button type="button" onClick={() => void saveQuestions()} disabled={saving || questions.length < 5}>{saving ? "Menyimpan..." : "Submit Agenda"}</Button>}</div>
+          <div className="flex flex-wrap justify-between gap-2 border-t bg-slate-50 px-5 py-4 sm:px-7"><Button type="button" variant="outline" onClick={() => wizardStep === 1 ? setWizardOpen(false) : setWizardStep(1)}>{wizardStep === 1 ? "Batal" : "Kembali"}</Button>{wizardStep === 1 ? <Button type="submit" form="agenda-wizard-form" disabled={saving || !title.trim() || !speakerNik}>Lanjut ke Soal <span className="ml-2">→</span></Button> : <div className="flex flex-wrap items-center gap-2">{!questionsSaved ? <Button type="button" onClick={() => void saveQuestions()} disabled={saving || questions.length < 5}>{saving ? "Menyimpan..." : "Submit Soal"}</Button> : <><span className="mr-1 text-sm font-medium text-emerald-700">✓ Soal tersimpan</span><Button type="button" className="bg-emerald-600 text-white hover:bg-emerald-700" onClick={() => setPublishConfirmOpen(true)} disabled={saving}>Publish Agenda</Button></>}</div>}</div>
         </div>
       </div>}
 
