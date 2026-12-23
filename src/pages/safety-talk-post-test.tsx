@@ -8,7 +8,7 @@ import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, 
 import { Input } from "@/components/ui/input";
 import { useToast } from "@/hooks/use-toast";
 import { Clipboard, Download, FileSpreadsheet, Plus, Send, Upload, X } from "lucide-react";
-import logoMVM from "@/assets/LogoMVM2.png";
+import logoMVM from "@/assets/mvm-symbol.svg";
 
 type Option = { key: string; text: string };
 type Question = { questionText: string; options: Option[]; correctOptionKey: string; weight: number | "" };
