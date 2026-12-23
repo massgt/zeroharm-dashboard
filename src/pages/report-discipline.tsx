@@ -3,7 +3,8 @@ import { customFetch } from "@/api-client/custom-fetch";
 import { useAuth } from "@/auth/auth-context";
 import { Button } from "@/components/ui/button";
 import { DataLoading } from "@/components/data-loading";
-import { AlertTriangle, CalendarClock, RefreshCw } from "lucide-react";
+import { AlertTriangle, CalendarClock, RefreshCw, FileSpreadsheet } from "lucide-react";
+import ExcelJS from "exceljs";
 
 type Metric = { submitted: number; onTime: number; late: number; percent: number };
 type DisciplineData = {
@@ -19,7 +20,7 @@ type DisciplineData = {
   queued: Array<{ id: string; nik: string; name: string | null; eventDate: string; shiftLabel: string }>;
   trend: Array<{ date: string; ftwPercent: number; p5mPercent: number; ftwCount: number; p5mCount: number }>;
   approvalLate: Array<{ id: string; nik: string; name: string | null; eventDate: string; shiftLabel: string; approvedAt: string | null; submittedAt: string }>;
-  lateRequests: Array<{ id: string; reportType: string; eventDate: string; shiftLabel: string; reason: string; status: string; reviewNote: string | null; createdAt: string }>;
+  lateRequests: Array<{ id: string; reportType: string; eventDate: string; shiftLabel: string; nik: string | null; name: string | null; reason: string; status: string; reviewNote: string | null; createdAt: string }>;
 };
 
 const dateLabel = (value: string) => new Date(value).toLocaleString("id-ID", { timeZone: "Asia/Makassar", dateStyle: "medium", timeStyle: "short" });
@@ -67,6 +68,19 @@ export default function ReportDiscipline() {
     } catch (err) { setError(err instanceof Error ? err.message : "Gagal memuat monitoring kedisiplinan."); }
     finally { setLoading(false); }
   }
+  async function exportExcel() {
+    if (!data) return;
+    const workbook = new ExcelJS.Workbook();
+    workbook.creator = "Zero Harm 2.0";
+    const summary = workbook.addWorksheet("Rekap");
+    summary.addRows([["MONITORING KEDISIPLINAN PELAPORAN"],["Periode",data.period],["Dari",data.from ?? "Seluruh periode"],["Sampai",data.to ?? "Seluruh periode"],["Shift",shift],[],["Indikator","Total","Tepat Waktu","Terlambat","Persentase"],["Submit FTW",data.metrics.ftw.submitted,data.metrics.ftw.onTime,data.metrics.ftw.late,data.metrics.ftw.percent+"%"],["Submit P5M",data.metrics.p5m.submitted,data.metrics.p5m.onTime,data.metrics.p5m.late,data.metrics.p5m.percent+"%"],["Approval FTW",data.metrics.approval.decided,data.metrics.approval.onTime,data.metrics.approval.late,data.metrics.approval.percent+"%"],["FTW Ditolak",data.metrics.rejected],["FTW Menunggu Approval",data.metrics.pending],["Approval Pending Lewat H+2",data.metrics.approval.overduePending],["FTW Menunggu P5M",data.metrics.approval.queued]]);
+    const addSheet = (name: string, headers: string[], rows: unknown[][]) => { const sheet=workbook.addWorksheet(name); sheet.addRow(headers); rows.forEach(row=>sheet.addRow(row)); sheet.views=[{state:"frozen",ySplit:1}]; sheet.getRow(1).font={bold:true}; sheet.columns.forEach(column=>{column.width=18;}); };
+    addSheet("Detail FTW",["Tanggal","Shift","NIK","Nama","Waktu Submit","Ketepatan","Status Approval","Waktu Approval","Alasan Terlambat"],data.ftw.map(row=>[row.eventDate,row.shiftLabel,row.nik,row.name??"",row.submittedAt,row.submitStatus,row.approvalStatus,row.approvedAt??"",row.lateReason??""]));
+    addSheet("Detail P5M",["Tanggal","Shift","NIK Pengawas","Nama Pengawas","Waktu Submit","Ketepatan","Alasan Terlambat"],data.p5m.map(row=>[row.scheduleDate,row.shiftLabel,row.nik??"",row.name??"",row.submittedAt,row.submitStatus,row.lateReason??""]));
+    addSheet("Pengajuan Izin",["Tanggal","Jenis Laporan","Shift","NIK","Nama","Alasan","Status","Catatan Review","Waktu Pengajuan"],data.lateRequests.map(row=>[row.eventDate,row.reportType,row.shiftLabel,row.nik??"",row.name??"",row.reason,row.status,row.reviewNote??"",row.createdAt]));
+    addSheet("Tren Harian",["Tanggal","Jumlah FTW","FTW Tepat Waktu (%)","Jumlah P5M","P5M Tepat Waktu (%)"],data.trend.map(row=>[row.date,row.ftwCount,row.ftwPercent,row.p5mCount,row.p5mPercent]));
+    const buffer=await workbook.xlsx.writeBuffer(); const blob=new Blob([buffer],{type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"}); const url=URL.createObjectURL(blob); const link=document.createElement("a"); link.href=url; link.download="Monitoring_Kedisiplinan_"+new Date().toISOString().slice(0,10)+".xlsx"; link.click(); URL.revokeObjectURL(url);
+  }
   useEffect(() => {
     if (!isAuthenticated || !["admin", "pjo", "supervisor"].includes(role)) return;
     if (customRangeIncomplete || customRangeInvalid) {
@@ -88,6 +102,7 @@ export default function ReportDiscipline() {
       {data && <p className="mt-3 text-xs text-slate-300">{data.scope === "SUPERVISOR" ? "Cakupan: penugasan approval FTW dan laporan P5M Anda." : "Cakupan: seluruh site."}</p>}
     </header>
 
+    <div className="flex justify-end"><Button variant="outline" onClick={() => void exportExcel()} disabled={!data || loading}><FileSpreadsheet className="mr-2 h-4 w-4"/>Export Excel</Button></div>
     <section className="grid gap-3 rounded-xl border bg-card p-4 sm:grid-cols-4">
       <label className="text-sm">Periode<select className="mt-1 h-10 w-full rounded-md border bg-background px-3" value={period} onChange={e=>setPeriod(e.target.value)}><option value="DAILY">Harian</option><option value="WEEKLY">Mingguan</option><option value="MONTHLY">Bulanan</option><option value="ALL">Seluruh periode</option><option value="CUSTOM">Rentang tanggal</option></select></label>
       {period === "CUSTOM" && <><label className="text-sm">Dari tanggal<input type="date" className="mt-1 h-10 w-full rounded-md border bg-background px-3" value={from} onChange={e=>setFrom(e.target.value)}/></label><label className="text-sm">Sampai tanggal<input type="date" className="mt-1 h-10 w-full rounded-md border bg-background px-3" value={to} onChange={e=>setTo(e.target.value)}/></label></>}
@@ -128,7 +143,8 @@ export default function ReportDiscipline() {
 
       <section className="space-y-2"><h2 className="font-semibold">Riwayat keterlambatan submit P5M</h2><div className="overflow-x-auto rounded-xl border"><table className="w-full min-w-[650px] text-sm"><thead className="bg-muted/50"><tr>{["Tanggal","Shift","NIK Pengawas","Nama Pengawas","Waktu Submit","Alasan"].map(x=><th key={x} className="px-3 py-3 text-left">{x}</th>)}</tr></thead><tbody>{data.p5m.filter(r=>r.submitStatus==="TERLAMBAT").map(r=><tr key={r.id} className="border-t"><td className="px-3 py-2">{dayLabel(r.scheduleDate)}</td><td className="px-3 py-2">{r.shiftLabel}</td><td className="px-3 py-2">{r.nik ?? "—"}</td><td className="px-3 py-2">{r.name ?? "—"}</td><td className="px-3 py-2">{dateLabel(r.submittedAt)}</td><td className="px-3 py-2">{r.lateReason ?? "—"}</td></tr>)}{!data.p5m.some(r=>r.submitStatus==="TERLAMBAT") && <tr><td colSpan={6} className="p-5 text-center text-muted-foreground">Tidak ada P5M terlambat pada periode ini.</td></tr>}</tbody></table></div></section>
 
-      
+      <section className="space-y-2"><h2 className="font-semibold">Riwayat Pengajuan Izin Keterlambatan</h2><div className="overflow-x-auto rounded-xl border"><table className="w-full min-w-[760px] text-sm"><thead className="bg-muted/50"><tr>{["Tanggal","Jenis","Shift","NIK","Nama","Alasan","Status","Catatan Review"].map(x=><th key={x} className="px-3 py-3 text-left">{x}</th>)}</tr></thead><tbody>{data.lateRequests.map(row=><tr key={row.id} className="border-t"><td className="px-3 py-2">{dayLabel(row.eventDate)}</td><td className="px-3 py-2">{row.reportType}</td><td className="px-3 py-2">{row.shiftLabel}</td><td className="px-3 py-2">{row.nik ?? "—"}</td><td className="px-3 py-2">{row.name ?? "—"}</td><td className="px-3 py-2">{row.reason}</td><td className="px-3 py-2">{row.status}</td><td className="px-3 py-2">{row.reviewNote ?? "—"}</td></tr>)}{!data.lateRequests.length && <tr><td colSpan={8} className="p-5 text-center text-muted-foreground">Tidak ada pengajuan izin pada periode ini.</td></tr>}</tbody></table></div></section>
+
     </>}
   </main>;
 }
