@@ -82,6 +82,10 @@ export default function ReportDiscipline() {
       if (period === "CUSTOM") { params.set("from", from); params.set("to", to); }
       const result = await customFetch<DisciplineData>("/api/report-discipline?" + params.toString(), { responseType: "json", credentials: "include" });
       setData(result);
+      setOverduePendingPage(1);
+      setApprovalLatePage(1);
+      setFtwLatePage(1);
+      setP5mLatePage(1);
     } catch (err) { setError(err instanceof Error ? err.message : "Gagal memuat monitoring kedisiplinan."); }
     finally { setLoading(false); }
   }
