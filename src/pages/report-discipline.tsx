@@ -25,6 +25,19 @@ type DisciplineData = {
 const dateLabel = (value: string) => new Date(value).toLocaleString("id-ID", { timeZone: "Asia/Makassar", dateStyle: "medium", timeStyle: "short" });
 const dayLabel = (value: string) => new Date(value + "T00:00:00").toLocaleDateString("id-ID", { dateStyle: "medium" });
 
+function PaginationControls({ page, total, pageSize, onPageChange }: { page: number; total: number; pageSize: number; onPageChange: (page: number) => void }) {
+  const pageCount = Math.max(1, Math.ceil(total / pageSize));
+  if (total <= pageSize) return null;
+  return <div className="flex flex-col gap-2 border-t px-3 py-3 sm:flex-row sm:items-center sm:justify-between">
+    <p className="text-xs text-muted-foreground">Menampilkan {(page - 1) * pageSize + 1}–{Math.min(page * pageSize, total)} dari {total} data</p>
+    <div className="flex items-center gap-2">
+      <Button size="sm" variant="outline" disabled={page <= 1} onClick={() => onPageChange(page - 1)}>Sebelumnya</Button>
+      <span className="text-xs text-muted-foreground">Halaman {page} dari {pageCount}</span>
+      <Button size="sm" variant="outline" disabled={page >= pageCount} onClick={() => onPageChange(page + 1)}>Berikutnya</Button>
+    </div>
+  </div>;
+}
+
 function MetricCard({ title, metric }: { title: string; metric: Metric }) {
   return <article className="rounded-xl border bg-card p-4 shadow-sm">
     <p className="text-sm font-medium text-muted-foreground">{title}</p>
@@ -43,6 +56,11 @@ export default function ReportDiscipline() {
   const [data, setData] = useState<DisciplineData | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const pageSize = 10;
+  const [overduePendingPage, setOverduePendingPage] = useState(1);
+  const [approvalLatePage, setApprovalLatePage] = useState(1);
+  const [ftwLatePage, setFtwLatePage] = useState(1);
+  const [p5mLatePage, setP5mLatePage] = useState(1);
 
   const customRangeIncomplete = period === "CUSTOM" && (!from || !to);
   const customRangeInvalid = period === "CUSTOM" && !!from && !!to && from > to;
@@ -91,6 +109,11 @@ export default function ReportDiscipline() {
 
   if (!isAuthenticated || !["admin", "pjo", "supervisor"].includes(role)) return <div className="rounded-lg border p-6">Akses monitoring kedisiplinan tidak tersedia.</div>;
 
+  const overduePendingRows = data?.overduePending ?? [];
+  const approvalLateRows = data?.approvalLate ?? [];
+  const ftwLateRows = data?.ftw.filter(r => r.submitStatus === "TERLAMBAT") ?? [];
+  const p5mLateRows = data?.p5m.filter(r => r.submitStatus === "TERLAMBAT") ?? [];
+  const pageRows = <T,>(rows: T[], page: number) => rows.slice((page - 1) * pageSize, page * pageSize);
   const metricApproval: Metric = data ? { submitted: data.metrics.approval.decided, onTime: data.metrics.approval.onTime, late: data.metrics.approval.late, percent: data.metrics.approval.percent } : { submitted: 0, onTime: 0, late: 0, percent: 0 };
   return <main className="mx-auto w-full max-w-7xl space-y-5 pb-8">
     <header className="rounded-2xl bg-gradient-to-br from-slate-800 via-slate-900 to-blue-950 p-5 text-white shadow-lg sm:p-7">
@@ -133,13 +156,13 @@ export default function ReportDiscipline() {
         <div className="mt-3 flex gap-4 text-xs text-muted-foreground"><span className="inline-flex items-center gap-1"><i className="h-2 w-2 rounded-sm bg-sky-500"/> FTW</span><span className="inline-flex items-center gap-1"><i className="h-2 w-2 rounded-sm bg-emerald-500"/> P5M</span></div>
       </section>
 
-      <section className="space-y-2"><h2 className="font-semibold">Approval FTW yang melewati H+2 jam</h2><div className="overflow-x-auto rounded-xl border"><table className="w-full min-w-[650px] text-sm"><thead className="bg-muted/50"><tr>{["Tanggal","Shift","NIK","Nama","Waktu Submit","Alasan","Status"].map(x=><th key={x} className="px-3 py-3 text-left">{x}</th>)}</tr></thead><tbody>{data.overduePending.map(r=><tr key={r.id} className="border-t"><td className="px-3 py-2">{dayLabel(r.eventDate)}</td><td className="px-3 py-2">{r.shiftLabel}</td><td className="px-3 py-2">{r.nik}</td><td className="px-3 py-2">{r.name ?? "—"}</td><td className="px-3 py-2">{dateLabel(r.submittedAt)}</td><td className="px-3 py-2 text-amber-700">Terlambat · Belum diputuskan</td><td className="px-3 py-2">PENDING</td></tr>)}{!data.overduePending.length && <tr><td colSpan={6} className="p-5 text-center text-muted-foreground">Tidak ada approval pending yang melewati H+2 jam.</td></tr>}</tbody></table></div></section>
+      <section className="space-y-2"><h2 className="font-semibold">Approval FTW yang melewati H+2 jam</h2><div className="overflow-x-auto rounded-xl border"><table className="w-full min-w-[650px] text-sm"><thead className="bg-muted/50"><tr>{["Tanggal","Shift","NIK","Nama","Waktu Submit","Alasan","Status"].map(x=><th key={x} className="px-3 py-3 text-left">{x}</th>)}</tr></thead><tbody>{pageRows(overduePendingRows, overduePendingPage).map(r=><tr key={r.id} className="border-t"><td className="px-3 py-2">{dayLabel(r.eventDate)}</td><td className="px-3 py-2">{r.shiftLabel}</td><td className="px-3 py-2">{r.nik}</td><td className="px-3 py-2">{r.name ?? "—"}</td><td className="px-3 py-2">{dateLabel(r.submittedAt)}</td><td className="px-3 py-2 text-amber-700">Terlambat · Belum diputuskan</td><td className="px-3 py-2">PENDING</td></tr>)}{!data.overduePending.length && <tr><td colSpan={6} className="p-5 text-center text-muted-foreground">Tidak ada approval pending yang melewati H+2 jam.</td></tr>}</tbody></table><PaginationControls page={overduePendingPage} total={overduePendingRows.length} pageSize={pageSize} onPageChange={setOverduePendingPage}/></div></section>
 
-      <section className="space-y-2"><h2 className="font-semibold">Approval FTW yang selesai terlambat</h2><div className="overflow-x-auto rounded-xl border"><table className="w-full min-w-[650px] text-sm"><thead className="bg-muted/50"><tr>{["Tanggal","Shift","NIK","Nama","Waktu Approval","Status"].map(x=><th key={x} className="px-3 py-3 text-left">{x}</th>)}</tr></thead><tbody>{data.approvalLate.map(r=><tr key={r.id} className="border-t"><td className="px-3 py-2">{dayLabel(r.eventDate)}</td><td className="px-3 py-2">{r.shiftLabel}</td><td className="px-3 py-2">{r.nik}</td><td className="px-3 py-2">{r.name ?? "—"}</td><td className="px-3 py-2">{r.approvedAt ? dateLabel(r.approvedAt) : "—"}</td><td className="px-3 py-2 text-rose-700">Diputuskan terlambat</td></tr>)}{!data.approvalLate.length && <tr><td colSpan={6} className="p-5 text-center text-muted-foreground">Tidak ada approval selesai yang terlambat.</td></tr>}</tbody></table></div></section>
+      <section className="space-y-2"><h2 className="font-semibold">Approval FTW yang selesai terlambat</h2><div className="overflow-x-auto rounded-xl border"><table className="w-full min-w-[650px] text-sm"><thead className="bg-muted/50"><tr>{["Tanggal","Shift","NIK","Nama","Waktu Approval","Status"].map(x=><th key={x} className="px-3 py-3 text-left">{x}</th>)}</tr></thead><tbody>{pageRows(approvalLateRows, approvalLatePage).map(r=><tr key={r.id} className="border-t"><td className="px-3 py-2">{dayLabel(r.eventDate)}</td><td className="px-3 py-2">{r.shiftLabel}</td><td className="px-3 py-2">{r.nik}</td><td className="px-3 py-2">{r.name ?? "—"}</td><td className="px-3 py-2">{r.approvedAt ? dateLabel(r.approvedAt) : "—"}</td><td className="px-3 py-2 text-rose-700">Diputuskan terlambat</td></tr>)}{!data.approvalLate.length && <tr><td colSpan={6} className="p-5 text-center text-muted-foreground">Tidak ada approval selesai yang terlambat.</td></tr>}</tbody></table><PaginationControls page={approvalLatePage} total={approvalLateRows.length} pageSize={pageSize} onPageChange={setApprovalLatePage}/></div></section>
 
-      <section className="space-y-2"><h2 className="font-semibold">Riwayat keterlambatan submit FTW</h2><div className="overflow-x-auto rounded-xl border"><table className="w-full min-w-[650px] text-sm"><thead className="bg-muted/50"><tr>{["Tanggal","Shift","NIK","Nama","Waktu Submit","Alasan","Status"].map(x=><th key={x} className="px-3 py-3 text-left">{x}</th>)}</tr></thead><tbody>{data.ftw.filter(r=>r.submitStatus==="TERLAMBAT").map(r=><tr key={r.id} className="border-t"><td className="px-3 py-2">{dayLabel(r.eventDate)}</td><td className="px-3 py-2">{r.shiftLabel}</td><td className="px-3 py-2">{r.nik}</td><td className="px-3 py-2">{r.name ?? "—"}</td><td className="px-3 py-2">{dateLabel(r.submittedAt)}</td><td className="px-3 py-2">{r.lateReason ?? "—"}</td><td className="px-3 py-2 text-rose-700">Terlambat</td></tr>)}{!data.ftw.some(r=>r.submitStatus==="TERLAMBAT") && <tr><td colSpan={7} className="p-5 text-center text-muted-foreground">Tidak ada FTW terlambat pada periode ini.</td></tr>}</tbody></table></div></section>
+      <section className="space-y-2"><h2 className="font-semibold">Riwayat keterlambatan submit FTW</h2><div className="overflow-x-auto rounded-xl border"><table className="w-full min-w-[650px] text-sm"><thead className="bg-muted/50"><tr>{["Tanggal","Shift","NIK","Nama","Waktu Submit","Alasan","Status"].map(x=><th key={x} className="px-3 py-3 text-left">{x}</th>)}</tr></thead><tbody>{pageRows(ftwLateRows, ftwLatePage).map(r=><tr key={r.id} className="border-t"><td className="px-3 py-2">{dayLabel(r.eventDate)}</td><td className="px-3 py-2">{r.shiftLabel}</td><td className="px-3 py-2">{r.nik}</td><td className="px-3 py-2">{r.name ?? "—"}</td><td className="px-3 py-2">{dateLabel(r.submittedAt)}</td><td className="px-3 py-2">{r.lateReason ?? "—"}</td><td className="px-3 py-2 text-rose-700">Terlambat</td></tr>)}{!data.ftw.some(r=>r.submitStatus==="TERLAMBAT") && <tr><td colSpan={7} className="p-5 text-center text-muted-foreground">Tidak ada FTW terlambat pada periode ini.</td></tr>}</tbody></table><PaginationControls page={ftwLatePage} total={ftwLateRows.length} pageSize={pageSize} onPageChange={setFtwLatePage}/></div></section>
 
-      <section className="space-y-2"><h2 className="font-semibold">Riwayat keterlambatan submit P5M</h2><div className="overflow-x-auto rounded-xl border"><table className="w-full min-w-[650px] text-sm"><thead className="bg-muted/50"><tr>{["Tanggal","Shift","NIK Pengawas","Nama Pengawas","Waktu Submit","Alasan"].map(x=><th key={x} className="px-3 py-3 text-left">{x}</th>)}</tr></thead><tbody>{data.p5m.filter(r=>r.submitStatus==="TERLAMBAT").map(r=><tr key={r.id} className="border-t"><td className="px-3 py-2">{dayLabel(r.scheduleDate)}</td><td className="px-3 py-2">{r.shiftLabel}</td><td className="px-3 py-2">{r.nik ?? "—"}</td><td className="px-3 py-2">{r.name ?? "—"}</td><td className="px-3 py-2">{dateLabel(r.submittedAt)}</td><td className="px-3 py-2">{r.lateReason ?? "—"}</td></tr>)}{!data.p5m.some(r=>r.submitStatus==="TERLAMBAT") && <tr><td colSpan={6} className="p-5 text-center text-muted-foreground">Tidak ada P5M terlambat pada periode ini.</td></tr>}</tbody></table></div></section>
+      <section className="space-y-2"><h2 className="font-semibold">Riwayat keterlambatan submit P5M</h2><div className="overflow-x-auto rounded-xl border"><table className="w-full min-w-[650px] text-sm"><thead className="bg-muted/50"><tr>{["Tanggal","Shift","NIK Pengawas","Nama Pengawas","Waktu Submit","Alasan"].map(x=><th key={x} className="px-3 py-3 text-left">{x}</th>)}</tr></thead><tbody>{pageRows(p5mLateRows, p5mLatePage).map(r=><tr key={r.id} className="border-t"><td className="px-3 py-2">{dayLabel(r.scheduleDate)}</td><td className="px-3 py-2">{r.shiftLabel}</td><td className="px-3 py-2">{r.nik ?? "—"}</td><td className="px-3 py-2">{r.name ?? "—"}</td><td className="px-3 py-2">{dateLabel(r.submittedAt)}</td><td className="px-3 py-2">{r.lateReason ?? "—"}</td></tr>)}{!data.p5m.some(r=>r.submitStatus==="TERLAMBAT") && <tr><td colSpan={6} className="p-5 text-center text-muted-foreground">Tidak ada P5M terlambat pada periode ini.</td></tr>}</tbody></table><PaginationControls page={p5mLatePage} total={p5mLateRows.length} pageSize={pageSize} onPageChange={setP5mLatePage}/></div></section>
 
     </>}
   </main>;
