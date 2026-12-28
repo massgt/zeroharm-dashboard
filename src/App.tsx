@@ -73,9 +73,10 @@ function Router() {
 }
 
 function App() {
+  const params = typeof window !== "undefined" ? new URLSearchParams(window.location.search) : null;
   const isLegacyDomain = typeof window !== "undefined"
-    && window.location.hostname === "m-safe.vercel.app"
-    && new URLSearchParams(window.location.search).get("legacy") !== "1";
+    && ((window.location.hostname === "m-safe.vercel.app" && params?.get("legacy") !== "1")
+      || params?.get("announcement-preview") === "1");
 
   if (isLegacyDomain) return <DomainAnnouncement />;
 
