@@ -165,7 +165,7 @@ export default function SafetyTalkPostTest() {
     setLoading(true);
     try {
       const response = await customFetch<{ agendas: Agenda[] }>("/api/safety-talk-post-test/agendas", { responseType: "json", credentials: "include" });
-      setAgendas(response.agendas);
+      setAgendas(response.agendas.filter(agenda => agenda.status !== "ARCHIVED"));
     } catch (error) {
       toast({ title: "Agenda belum dapat dimuat", description: safeErrorMessage(error, "Terjadi kesalahan. Silakan coba kembali."), variant: "destructive" });
     } finally { setLoading(false); }
@@ -270,11 +270,15 @@ export default function SafetyTalkPostTest() {
     if (!selectedAgenda) return;
     setSaving(true);
     try {
-      await customFetch("/api/safety-talk-post-test/agendas/" + selectedAgenda.id, { method: "DELETE", responseType: "json", credentials: "include" });
+      const response = await customFetch<{ success: boolean; archived?: boolean }>("/api/safety-talk-post-test/agendas/" + selectedAgenda.id, { method: "DELETE", responseType: "json", credentials: "include" });
       setAgendas(current => current.filter(item => item.id !== selectedAgenda.id));
       setSelectedAgendaId("");
       setDeleteConfirmOpen(false);
-      toast({ title: "Materi berhasil dihapus", description: "Agenda berhasil dihapus.", variant: "success" });
+      toast({
+        title: response.archived ? "Materi berhasil diarsipkan" : "Materi berhasil dihapus",
+        description: response.archived ? "Materi disembunyikan dari daftar aktif. Riwayat dan nilai peserta tetap tersimpan." : "Agenda berhasil dihapus.",
+        variant: "success",
+      });
     } catch (error) {
       toast({ title: "Materi tidak dapat dihapus", description: safeErrorMessage(error, "Materi yang memiliki data peserta tidak dapat dihapus."), variant: "destructive" });
     } finally { setSaving(false); }
@@ -537,7 +541,7 @@ export default function SafetyTalkPostTest() {
 
       <AlertDialog open={deleteConfirmOpen} onOpenChange={setDeleteConfirmOpen}>
         <AlertDialogContent className="max-w-[calc(100%-2rem)] rounded-2xl sm:max-w-md">
-          <AlertDialogHeader><AlertDialogTitle>Hapus agenda Safety Talk?</AlertDialogTitle><AlertDialogDescription>Agenda "{selectedAgenda?.title}" akan dihapus permanen. Agenda yang sudah memiliki peserta tidak dapat dihapus agar histori nilai tetap aman.</AlertDialogDescription></AlertDialogHeader>
+          <AlertDialogHeader><AlertDialogTitle>Hapus agenda Safety Talk?</AlertDialogTitle><AlertDialogDescription>Agenda "{selectedAgenda?.title}" akan dihapus dari daftar. Jika sudah memiliki peserta, sistem akan mengarsipkannya agar riwayat dan nilai peserta tetap tersimpan. Jika belum ada peserta, agenda akan dihapus permanen.</AlertDialogDescription></AlertDialogHeader>
           <AlertDialogFooter><AlertDialogCancel disabled={saving}>Batal</AlertDialogCancel><AlertDialogAction disabled={saving} onClick={event => { event.preventDefault(); void deleteAgenda(); }}>{saving ? "Menghapus..." : "Ya, hapus materi"}</AlertDialogAction></AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
