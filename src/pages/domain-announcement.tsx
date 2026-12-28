@@ -1,4 +1,4 @@
-import { ArrowUpRight, CheckCircle2, Globe2, ShieldCheck, Sparkles, ArrowRight, ExternalLink } from "lucide-react";
+import { ArrowUpRight, CheckCircle2, Globe2, ShieldCheck, Sparkles, ExternalLink } from "lucide-react";
 
 const NEW_DOMAIN = "https://www.m-safety.web.id";
 const LEGACY_DOMAIN = "https://m-safe.vercel.app/?legacy=1";
