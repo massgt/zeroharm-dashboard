@@ -17,7 +17,7 @@
     },
     {
       "source": "/api/:path*",
-      "destination": "https://zeroharm-api-git-fix-safari-same-bd8342-sigit-wijayas-projects.vercel.app/api/:path*"
+      "destination": "https://zeroharm-api-git-fix-preview-curr-4fe720-sigit-wijayas-projects.vercel.app/api/:path*"
     },
     {
       "source": "/uploads/:path*",
@@ -36,7 +36,7 @@
     },
     {
       "source": "/uploads/:path*",
-      "destination": "https://zeroharm-api-git-fix-safari-same-bd8342-sigit-wijayas-projects.vercel.app/uploads/:path*"
+      "destination": "https://zeroharm-api-git-fix-preview-curr-4fe720-sigit-wijayas-projects.vercel.app/uploads/:path*"
     },
     {
       "source": "/(.*)",
