@@ -53,7 +53,7 @@ export default function AccountManagement() {
     if (!selected) return;
     setResetting(true);
     try {
-      const result = await customFetch<ResetResult>(`/api/accounts/${selected.id}/reset-password`, {
+      await customFetch<ResetResult>(`/api/accounts/${selected.id}/reset-password`, {
         method: "POST", responseType: "json", credentials: "include",
       });
       setSelected(null);
