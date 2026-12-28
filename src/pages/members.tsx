@@ -927,7 +927,7 @@ export default function Members() {
 														Informasi dasar anggota tim.
 													</p>
 												</div>
-												<div className="grid grid-cols-2 gap-4">
+												<div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4">
 													<FormField
 														control={form.control}
 														name="nik"
@@ -1003,7 +1003,7 @@ export default function Members() {
 														control={form.control}
 														name="isOnLeave"
 														render={({ field }) => (
-															<FormItem className="flex items-center justify-between rounded-lg border p-4">
+															<FormItem className="flex min-w-0 flex-col items-stretch gap-3 rounded-lg border p-4 sm:flex-row sm:items-center sm:justify-between">
 																<div className="space-y-1">
 																	<FormLabel>Status Kehadiran</FormLabel>
 																	<p className="text-xs text-muted-foreground">
@@ -1011,7 +1011,7 @@ export default function Members() {
 																	</p>
 																</div>
 																<FormControl>
-																	<div className="flex items-center gap-3">
+																	<div className="flex w-full shrink-0 items-center justify-between gap-3 sm:w-auto sm:justify-start">
 																		<span className="text-sm font-medium">
 																			{field.value ? "CUTI" : "ONSITE"}
 																		</span>
@@ -1028,7 +1028,7 @@ export default function Members() {
 														control={form.control}
 														name="isSapParticipant"
 														render={({ field }) => (
-															<FormItem className="flex items-center justify-between rounded-lg border p-4">
+															<FormItem className="flex min-w-0 flex-col items-stretch gap-3 rounded-lg border p-4 sm:flex-row sm:items-center sm:justify-between">
 																<div className="space-y-1">
 																	<FormLabel>Peserta Monitoring SAP</FormLabel>
 																	<p className="text-xs text-muted-foreground">
@@ -1038,7 +1038,7 @@ export default function Members() {
 																	</p>
 																</div>
 																<FormControl>
-																	<div className="flex items-center gap-3">
+																	<div className="flex w-full shrink-0 items-center justify-between gap-3 sm:w-auto sm:justify-start">
 																		<span className="text-sm font-medium">
 																			{field.value ? "YA" : "TIDAK"}
 																		</span>
