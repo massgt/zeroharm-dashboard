@@ -3,20 +3,20 @@
     {
       "source": "/api/:path*",
       "has": [{ "type": "host", "value": "m-safe.vercel.app" }],
-      "destination": "https://zeroharm-api.vercel.app/api/:path*"
+      "destination": "https://zeroharm-api-git-feature-admin-cl-ce9d3d-sigit-wijayas-projects.vercel.app/api/:path*"
     },
     {
       "source": "/api/:path*",
-      "destination": "https://zeroharm-api.vercel.app/api/:path*"
+      "destination": "https://zeroharm-api-git-feature-admin-cl-ce9d3d-sigit-wijayas-projects.vercel.app/api/:path*"
     },
     {
       "source": "/uploads/:path*",
       "has": [{ "type": "host", "value": "m-safe.vercel.app" }],
-      "destination": "https://zeroharm-api.vercel.app/uploads/:path*"
+      "destination": "https://zeroharm-api-git-feature-admin-cl-ce9d3d-sigit-wijayas-projects.vercel.app/uploads/:path*"
     },
     {
       "source": "/uploads/:path*",
-      "destination": "https://zeroharm-api.vercel.app/uploads/:path*"
+      "destination": "https://zeroharm-api-git-feature-admin-cl-ce9d3d-sigit-wijayas-projects.vercel.app/uploads/:path*"
     },
     {
       "source": "/(.*)",
