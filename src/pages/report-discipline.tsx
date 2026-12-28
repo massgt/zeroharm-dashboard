@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { customFetch } from "@/api-client/custom-fetch";
 import { useAuth } from "@/auth/auth-context";
 import { Button } from "@/components/ui/button";
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { DataLoading } from "@/components/data-loading";
 import { AlertTriangle, CalendarClock, RefreshCw, FileSpreadsheet } from "lucide-react";
 import ExcelJS from "exceljs";
@@ -62,20 +63,36 @@ export default function ReportDiscipline() {
   const [approvalLatePage, setApprovalLatePage] = useState(1);
   const [ftwLatePage, setFtwLatePage] = useState(1);
   const [p5mLatePage, setP5mLatePage] = useState(1);
+  const [deleteTarget, setDeleteTarget] = useState<{ type: "ftw" | "p5m"; id: string; label: string } | null>(null);
+  const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
+  const [deleteSuccessOpen, setDeleteSuccessOpen] = useState(false);
+  const [deleteSubmitting, setDeleteSubmitting] = useState(false);
 
   const customRangeIncomplete = period === "CUSTOM" && (!from || !to);
   const customRangeInvalid = period === "CUSTOM" && !!from && !!to && from > to;
 
-  async function deleteHistory(type: "ftw" | "p5m", id: string) {
-    const label = type === "ftw" ? "riwayat FTW" : "riwayat P5M";
-    if (!isAdmin || !window.confirm("Hapus permanen " + label + " ini? Data akan hilang dari rekap dan tren kedisiplinan.")) return;
+  function deleteHistory(type: "ftw" | "p5m", id: string) {
+    if (!isAdmin) return;
+    setDeleteTarget({ type, id, label: type === "ftw" ? "riwayat FTW" : "riwayat P5M" });
+    setDeleteConfirmOpen(true);
+  }
+
+  async function confirmDeleteHistory() {
+    if (!isAdmin || !deleteTarget) return;
+    setDeleteSubmitting(true);
     try {
-      await customFetch("/api/report-discipline/" + type + "/" + encodeURIComponent(id), {
+      await customFetch("/api/report-discipline/" + deleteTarget.type + "/" + encodeURIComponent(deleteTarget.id), {
         method: "DELETE", responseType: "json", credentials: "include",
       });
+      setDeleteConfirmOpen(false);
       await load();
+      setDeleteSuccessOpen(true);
     } catch (error) {
-      window.alert(error instanceof Error ? error.message : "Riwayat gagal dihapus.");
+      setDeleteConfirmOpen(false);
+      setError(error instanceof Error ? error.message : "Riwayat gagal dihapus.");
+    } finally {
+      setDeleteSubmitting(false);
+      setDeleteTarget(null);
     }
   }
 
@@ -183,5 +200,34 @@ export default function ReportDiscipline() {
       <section className="space-y-2"><h2 className="font-semibold">Riwayat keterlambatan submit P5M</h2><div className="overflow-x-auto rounded-xl border"><table className="w-full min-w-[650px] text-sm"><thead className="bg-muted/50"><tr>{["Tanggal","Shift","NIK Pengawas","Nama Pengawas","Waktu Submit","Alasan",...(isAdmin?["Aksi"]:[])].map(x=><th key={x} className="px-3 py-3 text-left">{x}</th>)}</tr></thead><tbody>{pageRows(p5mLateRows, p5mLatePage).map(r=><tr key={r.id} className="border-t"><td className="px-3 py-2">{dayLabel(r.scheduleDate)}</td><td className="px-3 py-2">{r.shiftLabel}</td><td className="px-3 py-2">{r.nik ?? "—"}</td><td className="px-3 py-2">{r.name ?? "—"}</td><td className="px-3 py-2">{dateLabel(r.submittedAt)}</td><td className="px-3 py-2">{r.lateReason ?? "—"}</td>{isAdmin&&<td className="px-3 py-2"><Button size="sm" variant="outline" className="text-red-600" onClick={()=>void deleteHistory("p5m",r.id)}>Hapus</Button></td>}</tr>)}{!data.p5m.some(r=>r.submitStatus==="TERLAMBAT") && <tr><td colSpan={isAdmin?7:6} className="p-5 text-center text-muted-foreground">Tidak ada P5M terlambat pada periode ini.</td></tr>}</tbody></table><PaginationControls page={p5mLatePage} total={p5mLateRows.length} pageSize={pageSize} onPageChange={setP5mLatePage}/></div></section>
 
     </>}
+
+    <AlertDialog open={deleteConfirmOpen} onOpenChange={open => { if (!deleteSubmitting) setDeleteConfirmOpen(open); }}>
+      <AlertDialogContent className="max-w-[calc(100%-2rem)] rounded-2xl sm:max-w-md">
+        <AlertDialogHeader>
+          <AlertDialogTitle>Hapus riwayat pelaporan?</AlertDialogTitle>
+          <AlertDialogDescription>
+            {deleteTarget?.label ?? "Riwayat"} ini akan dihapus permanen dan tidak lagi dihitung dalam rekap maupun tren kedisiplinan. Tindakan ini tidak dapat dibatalkan.
+          </AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel disabled={deleteSubmitting}>Batal</AlertDialogCancel>
+          <AlertDialogAction disabled={deleteSubmitting} className="bg-red-600 hover:bg-red-700" onClick={event => { event.preventDefault(); void confirmDeleteHistory(); }}>
+            {deleteSubmitting ? "Menghapus..." : "Ya, hapus riwayat"}
+          </AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
+
+    <AlertDialog open={deleteSuccessOpen} onOpenChange={setDeleteSuccessOpen}>
+      <AlertDialogContent className="max-w-[calc(100%-2rem)] rounded-2xl sm:max-w-md">
+        <AlertDialogHeader>
+          <AlertDialogTitle>Riwayat berhasil dihapus</AlertDialogTitle>
+          <AlertDialogDescription>Data pelaporan telah dihapus dan rekap kedisiplinan sudah diperbarui.</AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogAction onClick={() => setDeleteSuccessOpen(false)}>Tutup</AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
   </main>;
 }
