@@ -537,7 +537,7 @@ export default function SafetyTalkPostTest() {
 
       <AlertDialog open={deleteConfirmOpen} onOpenChange={setDeleteConfirmOpen}>
         <AlertDialogContent className="max-w-[calc(100%-2rem)] rounded-2xl sm:max-w-md">
-          <AlertDialogHeader><AlertDialogTitle>Hapus materi Safety Talk?</AlertDialogTitle><AlertDialogDescription>Materi Draft "{selectedAgenda?.title}" akan dihapus. Materi yang sudah memiliki peserta tidak dapat dihapus agar riwayat nilai tetap aman.</AlertDialogDescription></AlertDialogHeader>
+          <AlertDialogHeader><AlertDialogTitle>Hapus agenda Safety Talk?</AlertDialogTitle><AlertDialogDescription>Agenda "{selectedAgenda?.title}" akan dihapus permanen. Agenda yang sudah memiliki peserta tidak dapat dihapus agar histori nilai tetap aman.</AlertDialogDescription></AlertDialogHeader>
           <AlertDialogFooter><AlertDialogCancel disabled={saving}>Batal</AlertDialogCancel><AlertDialogAction disabled={saving} onClick={event => { event.preventDefault(); void deleteAgenda(); }}>{saving ? "Menghapus..." : "Ya, hapus materi"}</AlertDialogAction></AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
