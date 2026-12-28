@@ -2,7 +2,7 @@ import { ArrowUpRight, CheckCircle2, Globe2, Sparkles, ExternalLink } from "luci
 
 const NEW_DOMAIN = "https://www.m-safety.web.id";
 const LEGACY_DOMAIN = "https://m-safe.vercel.app/?legacy=1";
-const MINERGO_LOGO = "https://m-safe.vercel.app/assets/LogoMVM-D7vei65n.png";
+import MinergoSystemsLogo from "@/assets/LogoMVM2.png";
 
 export default function DomainAnnouncement() {
   return (
@@ -21,7 +21,7 @@ export default function DomainAnnouncement() {
 
           <div className="relative flex items-center gap-4">
             <div className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-white/15 bg-white p-1.5 shadow-lg sm:h-20 sm:w-20">
-              <img src={MINERGO_LOGO} alt="Minergo Systems" className="h-full w-full object-contain" />
+              <img src={MinergoSystemsLogo} alt="Minergo Systems" className="h-full w-full object-contain" />
             </div>
             <div>
               <p className="text-sm font-extrabold tracking-[0.12em] sm:text-base">MINERGO SYSTEMS</p>
