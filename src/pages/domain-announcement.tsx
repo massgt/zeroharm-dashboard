@@ -20,7 +20,7 @@ export default function DomainAnnouncement() {
           <div className="absolute bottom-0 right-0 h-40 w-40 translate-x-1/3 translate-y-1/3 rounded-full bg-red-600/30 blur-2xl" />
 
           <div className="relative flex items-center gap-4">
-            <div className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-white/15 bg-white p-1.5 shadow-lg sm:h-20 sm:w-20">
+            <div className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden sm:h-20 sm:w-20">
               <img src={MinergoSystemsLogo} alt="Minergo Systems" className="h-full w-full object-contain" />
             </div>
             <div>
