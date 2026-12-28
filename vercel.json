@@ -7,11 +7,31 @@
     },
     {
       "source": "/api/:path*",
+      "has": [{ "type": "host", "value": "m-safety.web.id" }],
+      "destination": "https://zeroharm-api.vercel.app/api/:path*"
+    },
+    {
+      "source": "/api/:path*",
+      "has": [{ "type": "host", "value": "www.m-safety.web.id" }],
+      "destination": "https://zeroharm-api.vercel.app/api/:path*"
+    },
+    {
+      "source": "/api/:path*",
       "destination": "https://zeroharm-api-git-dev-sigit-wijayas-projects.vercel.app/api/:path*"
     },
     {
       "source": "/uploads/:path*",
       "has": [{ "type": "host", "value": "m-safe.vercel.app" }],
+      "destination": "https://zeroharm-api.vercel.app/uploads/:path*"
+    },
+    {
+      "source": "/uploads/:path*",
+      "has": [{ "type": "host", "value": "m-safety.web.id" }],
+      "destination": "https://zeroharm-api.vercel.app/uploads/:path*"
+    },
+    {
+      "source": "/uploads/:path*",
+      "has": [{ "type": "host", "value": "www.m-safety.web.id" }],
       "destination": "https://zeroharm-api.vercel.app/uploads/:path*"
     },
     {
