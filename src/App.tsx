@@ -13,13 +13,19 @@ import Summary from "@/pages/summary";
 import SafetyCampaign from "@/pages/safety-campaign";
 import Sosialisasi from "@/pages/sosialisasi";
 import SafetyTalk from "@/pages/safety-talk";
+import SafetyTalkPostTest from "@/pages/safety-talk-post-test";
+import SafetyTalkPostTestReport from "@/pages/safety-talk-post-test-report";
 import Login from "@/pages/login";
 import FTW from "@/pages/ftw";
 import FTWMonitoring from "@/pages/ftw-monitoring";
+import FTWApproval from "@/pages/ftw-approval";
 import FTWManagement from "@/pages/ftw-management";
 import P5M from "@/pages/p5m";
+import P5MCorrectionRequest from "@/pages/p5m-correction-request";
+import P5MCorrectionApproval from "@/pages/p5m-correction-approval";
 import P5MManagement from "@/pages/p5m-management";
 import P5MMonitoring from "@/pages/p5m-monitoring";
+import ReportDiscipline from "@/pages/report-discipline";
 import { GlobalSearchProvider } from "@/search/global-search-context";
 
 const queryClient = new QueryClient();
@@ -36,6 +42,12 @@ function FTWMonitoringRoute({ component: Component }: { component: ComponentType
   return ["admin", "pjo", "supervisor"].includes(role) ? <Component /> : <Redirect to="/" />;
 }
 
+function SupervisorRoute({ component: Component }: { component: ComponentType }) {
+  const { role, loading } = useAuth();
+  if (loading) return <div className="p-8 text-sm text-muted-foreground">Memeriksa sesi...</div>;
+  return role === "supervisor" ? <Component /> : <Redirect to="/" />;
+}
+
 function P5MMonitoringRoute({ component: Component }: { component: ComponentType }) {
   const { role, loading } = useAuth();
   if (loading) return <div className="p-8 text-sm text-muted-foreground">Memeriksa sesi...</div>;
@@ -45,15 +57,19 @@ function P5MMonitoringRoute({ component: Component }: { component: ComponentType
 function Router() {
   const { mustChangePassword, loading } = useAuth();
   const [location] = useLocation();
-  if (!loading && mustChangePassword && location !== "/login") return <Redirect to="/login" />;
+  if (!loading && mustChangePassword && location !== "/login") return <Redirect to={"/login?returnTo=" + encodeURIComponent(location + window.location.search)} />;
   return (
     <Switch>
       <Route path="/" component={Dashboard} />
       <Route path="/login" component={Login} />
       <Route path="/ftw" component={FTW} />
+      <Route path="/report-discipline"><FTWMonitoringRoute component={ReportDiscipline} /></Route>
+      <Route path="/ftw/approval"><FTWMonitoringRoute component={FTWApproval} /></Route>
       <Route path="/ftw/monitoring"><FTWMonitoringRoute component={FTWMonitoring} /></Route>
       <Route path="/management/ftw"><AdminRoute component={FTWManagement} /></Route>
       <Route path="/p5m" component={P5M} />
+      <Route path="/p5m/corrections"><SupervisorRoute component={P5MCorrectionRequest} /></Route>
+      <Route path="/approval/p5m-corrections"><AdminRoute component={P5MCorrectionApproval} /></Route>
       <Route path="/p5m/monitoring"><P5MMonitoringRoute component={P5MMonitoring} /></Route>
       <Route path="/management/p5m"><AdminRoute component={P5MManagement} /></Route>
       <Route path="/upload">
@@ -66,6 +82,8 @@ function Router() {
       <Route path="/safety-campaign" component={SafetyCampaign} />
       <Route path="/sosialisasi" component={Sosialisasi} />
       <Route path="/safety-talk" component={SafetyTalk} />
+      <Route path="/safety-talk-post-test" component={SafetyTalkPostTest} />
+      <Route path="/safety-talk-post-test/reports"><AdminRoute component={SafetyTalkPostTestReport} /></Route>
       <Route component={NotFound} />
     </Switch>
   );

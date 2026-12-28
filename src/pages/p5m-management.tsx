@@ -15,6 +15,9 @@ type Schedule = {
   items?: Array<{ id: string; sequenceNo: number; activityTitle: string; activityDetail?: string | null; location?: string | null }>;
 };
 type PlanRow = { scheduleDate: string; title: string; notes: string; activityTitle: string };
+type CorrectionRequest = { id: string; p5mSubmissionId: string; currentSupervisorUserId: string; currentShift: "DAY" | "NIGHT" | "MOBILE"; reason: string; createdAt: string; requesterNik?: string | null; requesterName?: string | null; eventDate: string; p5mShift: string };
+type SupervisorOption = { id: string; nik?: string | null; name?: string | null };
+type CorrectionPayload = { requests: CorrectionRequest[]; supervisors: SupervisorOption[] };
 
 const blank = { scheduleDate: "", title: "Jadwal P5M", notes: "", activityTitle: "" };
 
@@ -27,7 +30,12 @@ export default function P5MManagement() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [importing, setImporting] = useState(false);
+  const [importProgress, setImportProgress] = useState({ processed: 0, total: 0, created: 0, updated: 0, skipped: 0, phase: "" });
   const [error, setError] = useState("");
+  const [corrections, setCorrections] = useState<CorrectionRequest[]>([]);
+  const [supervisorOptions, setSupervisorOptions] = useState<SupervisorOption[]>([]);
+  const [correctionTargets, setCorrectionTargets] = useState<Record<string, { supervisorId: string; shift: string; note: string }>>({});
+  const [reviewingCorrectionId, setReviewingCorrectionId] = useState("");
   const [schedulePage, setSchedulePage] = useState(1);
   const [scheduleMonth, setScheduleMonth] = useState(String(new Date().getMonth() + 1).padStart(2, "0"));
   const [scheduleYear, setScheduleYear] = useState(String(new Date().getFullYear()));
@@ -38,6 +46,8 @@ export default function P5MManagement() {
     setSchedules([...data].sort((a, b) => a.scheduleDate.localeCompare(b.scheduleDate)));
   }
   useEffect(() => { load().catch(e => setError(e instanceof Error ? e.message : "Gagal memuat jadwal P5M.")).finally(() => setLoading(false)); }, []);
+  useEffect(() => { let active = true; customFetch<CorrectionPayload>("/api/p5m/responsibility-corrections", { responseType: "json", credentials: "include" }).then(data => { if (active) { setCorrections(data.requests); setSupervisorOptions(data.supervisors); } }).catch(err => { if (active) setError(err instanceof Error ? err.message : "Gagal memuat permintaan koreksi penanggung jawab."); }); return () => { active = false; }; }, []);
+  async function reviewCorrection(item: CorrectionRequest, decision: "APPROVED" | "REJECTED") { const target = correctionTargets[item.id] ?? { supervisorId: item.currentSupervisorUserId, shift: item.currentShift, note: "" }; if (decision === "REJECTED" && !target.note.trim()) { setError("Alasan penolakan koreksi wajib diisi."); return; } setReviewingCorrectionId(item.id); setError(""); try { await customFetch("/api/p5m/responsibility-corrections/" + item.id + "/review", { method: "PATCH", responseType: "json", credentials: "include", body: JSON.stringify({ decision, newSupervisorUserId: target.supervisorId, newShift: target.shift, reviewNote: target.note.trim() }) }); setCorrections(rows => rows.filter(row => row.id !== item.id)); toast({ title: decision === "APPROVED" ? "Koreksi penanggung jawab diterapkan" : "Permintaan koreksi ditolak" }); } catch (err) { setError(err instanceof Error ? err.message : "Gagal memproses koreksi penanggung jawab."); } finally { setReviewingCorrectionId(""); } }
 
   function resetForm() { setForm(blank); setEditingId(""); setError(""); }
   const filteredSchedules = schedules.filter(row => row.scheduleDate.slice(5, 7) === scheduleMonth && row.scheduleDate.slice(0, 4) === scheduleYear);
@@ -163,6 +173,7 @@ export default function P5MManagement() {
   async function importExcel(file?: File) {
     if (!file) return;
     setImporting(true); setError("");
+    setImportProgress({ processed: 0, total: 0, created: 0, updated: 0, skipped: 0, phase: "Membaca file Excel..." });
     try {
       const workbook = new ExcelJS.Workbook();
       await workbook.xlsx.load(await file.arrayBuffer());
@@ -176,16 +187,12 @@ export default function P5MManagement() {
         if (!rawDate && !rawTitle) continue;
         if (!rawDate || !rawTitle) throw new Error(`Baris ${rowNo}: Tanggal dan Judul Plan wajib diisi bersamaan.`);
         let dateValue = "";
-        if (rawDate instanceof Date) {
-          dateValue = [rawDate.getFullYear(), String(rawDate.getMonth() + 1).padStart(2, "0"), String(rawDate.getDate()).padStart(2, "0")].join("-");
-        } else if (typeof rawDate === "string") {
+        if (rawDate instanceof Date) dateValue = [rawDate.getFullYear(), String(rawDate.getMonth() + 1).padStart(2, "0"), String(rawDate.getDate()).padStart(2, "0")].join("-");
+        else if (typeof rawDate === "string") {
           const value = rawDate.trim();
           const dmy = value.match(/^(\d{1,2})[/-](\d{1,2})[/-](\d{4})$/);
-          if (dmy) {
-            dateValue = [dmy[3], dmy[2].padStart(2, "0"), dmy[1].padStart(2, "0")].join("-");
-          } else if (/^\d{4}-\d{2}-\d{2}$/.test(value)) {
-            dateValue = value;
-          }
+          if (dmy) dateValue = [dmy[3], dmy[2].padStart(2, "0"), dmy[1].padStart(2, "0")].join("-");
+          else if (/^\d{4}-\d{2}-\d{2}$/.test(value)) dateValue = value;
         } else if (typeof rawDate === "number") {
           const parsed = new Date(Date.UTC(1899, 11, 30) + rawDate * 86400000);
           dateValue = [parsed.getUTCFullYear(), String(parsed.getUTCMonth() + 1).padStart(2, "0"), String(parsed.getUTCDate()).padStart(2, "0")].join("-");
@@ -196,12 +203,51 @@ export default function P5MManagement() {
         rows.push({ scheduleDate: dateValue, title: "Jadwal P5M", notes: "", activityTitle: title });
       }
       if (!rows.length) throw new Error("Tidak ada data tanggal dan judul Plan pada kolom C dan D.");
-      const dates = rows.map(row => row.scheduleDate);
-      if (new Set(dates).size !== dates.length) throw new Error("Ada tanggal yang duplikat. Pastikan satu tanggal hanya muncul satu kali.");
-      const result = await customFetch<{ total: number; created: number; updated: number; skipped: number }>("/api/p5m/schedules/import", {
-        method: "POST", body: JSON.stringify({ schedules: rows }), responseType: "json", credentials: "include",
+      if (new Set(rows.map(row => row.scheduleDate)).size !== rows.length) throw new Error("Ada tanggal yang duplikat. Pastikan satu tanggal hanya muncul satu kali.");
+
+      setImportProgress({ processed: 0, total: rows.length, created: 0, updated: 0, skipped: 0, phase: "Mengirim data dan memulai import..." });
+      const response = await fetch("/api/p5m/schedules/import/progress", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Accept: "application/x-ndjson" },
+        body: JSON.stringify({ schedules: rows }),
+        credentials: "include",
       });
-      toast({ title: "Import jadwal selesai", description: `${result.created} baru · ${result.updated} diperbarui · ${result.skipped} dilewati karena sudah ada laporan` });
+      if (!response.ok) {
+        const body = await response.json().catch(() => null) as { error?: string } | null;
+        throw new Error(body?.error || `Import gagal (HTTP ${response.status}).`);
+      }
+      if (!response.body) throw new Error("Browser tidak mendukung pembacaan progres import.");
+      const reader = response.body.getReader();
+      const decoder = new TextDecoder();
+      let pending = "";
+      let completed = false;
+      while (true) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        pending += decoder.decode(value, { stream: true });
+        const lines = pending.split("\n");
+        pending = lines.pop() ?? "";
+        for (const line of lines) {
+          if (!line.trim()) continue;
+          const event = JSON.parse(line) as { type: string; processed?: number; total?: number; created?: number; updated?: number; skipped?: number; error?: string };
+          if (event.type === "progress") {
+            setImportProgress({
+              processed: event.processed ?? 0, total: event.total ?? rows.length,
+              created: event.created ?? 0, updated: event.updated ?? 0, skipped: event.skipped ?? 0,
+              phase: "Memproses data jadwal P5M...",
+            });
+          } else if (event.type === "complete") {
+            completed = true;
+            setImportProgress({
+              processed: event.total ?? rows.length, total: event.total ?? rows.length,
+              created: event.created ?? 0, updated: event.updated ?? 0, skipped: event.skipped ?? 0,
+              phase: "Import selesai",
+            });
+            toast({ title: "Import jadwal selesai", description: `${event.created ?? 0} baru · ${event.updated ?? 0} diperbarui · ${event.skipped ?? 0} dilewati karena sudah ada laporan` });
+          } else if (event.type === "error") throw new Error(event.error || "Import jadwal P5M gagal diproses.");
+        }
+      }
+      if (!completed) throw new Error("Koneksi terputus sebelum hasil import diterima. Periksa daftar jadwal sebelum mengulangi import.");
       await load();
     } catch (e) { setError(e instanceof Error ? e.message : "Gagal membaca atau mengimpor Excel."); }
     finally { setImporting(false); if (fileRef.current) fileRef.current.value = ""; }
@@ -220,11 +266,33 @@ export default function P5MManagement() {
           Download Template Excel
         </Button>
         <input ref={fileRef} type="file" accept=".xlsx" className="block max-w-full text-sm file:mr-3 file:rounded-md file:border file:bg-background file:px-3 file:py-2" onChange={e => void importExcel(e.target.files?.[0])}/>
-        {importing && <span className="text-sm text-muted-foreground">Mengimpor jadwal...</span>}
+        {importing && <span className="text-sm text-muted-foreground">{importProgress.phase}</span>}
       </div>
+      {importing && importProgress.total > 0 && <div className="space-y-2" aria-live="polite">
+        <div className="flex justify-between text-xs text-muted-foreground"><span>Progres import</span><span>{Math.round((importProgress.processed / importProgress.total) * 100)}% · {importProgress.processed}/{importProgress.total}</span></div>
+        <div className="h-2 w-full overflow-hidden rounded-full bg-muted"><div className="h-full rounded-full bg-primary transition-all duration-200" style={{ width: `${Math.round((importProgress.processed / importProgress.total) * 100)}%` }}/></div>
+        <p className="text-xs text-muted-foreground">{importProgress.created} baru · {importProgress.updated} diperbarui · {importProgress.skipped} dilewati</p>
+      </div>}
+      {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
       <p className="text-xs text-muted-foreground">Tanggal yang belum memiliki laporan dapat ditambahkan atau diperbarui. Jadwal yang sudah memiliki laporan akan dilewati agar riwayat tidak berubah.</p>
     </section>
 
+    <section className="space-y-4 rounded-lg border bg-card p-4">
+      <div><h2 className="font-semibold">Koreksi Penanggung Jawab P5M</h2><p className="text-xs text-muted-foreground">Hanya HSE/Admin yang dapat mengubah penanggung jawab atau shift/tim. Perubahan tercatat dalam audit trail.</p></div>
+      {corrections.length === 0 ? <p className="text-sm text-muted-foreground">Tidak ada permintaan koreksi yang menunggu.</p> : corrections.map(item => {
+        const target = correctionTargets[item.id] ?? { supervisorId: item.currentSupervisorUserId, shift: item.currentShift, note: "" };
+        return <article key={item.id} className="space-y-3 rounded-lg border p-3">
+          <div className="flex flex-wrap justify-between gap-2"><div><p className="font-semibold">{item.requesterName ?? "Nama tidak ditemukan"} · {item.requesterNik ?? "—"}</p><p className="text-xs text-muted-foreground">{new Date(item.eventDate + "T00:00:00").toLocaleDateString("id-ID")} · {item.currentShift === "DAY" ? "Shift 1" : item.currentShift === "MOBILE" ? "Tim Mobile" : "Shift 2"}</p></div><span className="rounded-full bg-amber-100 px-2 py-1 text-xs font-semibold text-amber-800">Menunggu review</span></div>
+          <p className="text-sm"><b>Alasan pengajuan:</b> {item.reason}</p>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <label className="space-y-1 text-xs font-medium text-muted-foreground">Pengawas penanggung jawab baru<select className="h-10 w-full rounded-md border bg-background px-3 text-sm text-foreground" value={target.supervisorId} onChange={e=>setCorrectionTargets(old=>({...old,[item.id]:{...target,supervisorId:e.target.value}}))}>{supervisorOptions.map(option=><option key={option.id} value={option.id}>{option.name ?? "Nama tidak tersedia"} · {option.nik ?? "—"}</option>)}</select></label>
+            <label className="space-y-1 text-xs font-medium text-muted-foreground">Shift / Tim<select className="h-10 w-full rounded-md border bg-background px-3 text-sm text-foreground" value={target.shift} onChange={e=>setCorrectionTargets(old=>({...old,[item.id]:{...target,shift:e.target.value}}))}><option value="DAY">Shift 1</option><option value="MOBILE">Tim Mobile</option><option value="NIGHT">Shift 2</option></select></label>
+          </div>
+          <label className="block space-y-1 text-xs font-medium text-muted-foreground">Catatan review / alasan penolakan<textarea className="min-h-16 w-full rounded-md border bg-background p-2 text-sm text-foreground" value={target.note} onChange={e=>setCorrectionTargets(old=>({...old,[item.id]:{...target,note:e.target.value}}))} placeholder="Wajib diisi jika menolak; opsional jika menyetujui"/></label>
+          <div className="flex justify-end gap-2"><Button size="sm" variant="outline" disabled={reviewingCorrectionId===item.id} onClick={()=>void reviewCorrection(item,"REJECTED")}>Tolak</Button><Button size="sm" disabled={reviewingCorrectionId===item.id} onClick={()=>void reviewCorrection(item,"APPROVED")}>{reviewingCorrectionId===item.id?"Memproses...":"Terapkan Koreksi"}</Button></div>
+        </article>;
+      })}
+    </section>
     <section className="rounded-lg border bg-card p-4 space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="font-semibold">{editingId ? "Ubah Jadwal P5M" : "Tambah Jadwal P5M"}</h2>

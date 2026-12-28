@@ -440,10 +440,10 @@ export default function Members() {
 					</p>
 				</div>
 
-				<TabsList className="grid w-full grid-cols-3 sm:w-fit">
-					<TabsTrigger value="pic-sap">Manajemen Tim (PIC SAP)</TabsTrigger>
-					<TabsTrigger value="master-data">Master Data Karyawan</TabsTrigger>
-					<TabsTrigger value="accounts">Akun Pengguna</TabsTrigger>
+				<TabsList className="grid h-auto w-full grid-cols-1 gap-1 p-1 sm:w-fit sm:grid-cols-3 sm:gap-0">
+					<TabsTrigger value="pic-sap" className="h-auto min-h-10 whitespace-normal px-3 py-2 text-center text-xs leading-tight sm:text-sm">Manajemen Tim (PIC SAP)</TabsTrigger>
+					<TabsTrigger value="master-data" className="h-auto min-h-10 whitespace-normal px-3 py-2 text-center text-xs leading-tight sm:text-sm">Master Data Karyawan</TabsTrigger>
+					<TabsTrigger value="accounts" className="h-auto min-h-10 whitespace-normal px-3 py-2 text-center text-xs leading-tight sm:text-sm">Akun Pengguna</TabsTrigger>
 				</TabsList>
 			</div>
 

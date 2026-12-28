@@ -11,7 +11,7 @@ type Option = { id: string; optionLabel: string; optionValue: string; score: num
 type Question = { id: string; sequenceNo: number; questionText: string; answerType: "BOOLEAN" | "SINGLE_CHOICE" | "MULTIPLE_CHOICE" | "TEXT" | "NUMBER"; isRequired: boolean; helpText?: string | null; description?: string | null; options: Option[] };
 type Questionnaire = { id: string; title: string; description?: string | null; category: string; questions: Question[] };
 type Answer = { answerBoolean?: boolean; answerText?: string; answerNumber?: number; selectedOptionIds?: string[]; note?: string };
-type Submission = { id: string; nik: string; eventDate: string; shift: "DAY" | "NIGHT"; category: string; submittedAt: string; totalScore: number; fatigueStatus: string; answers: Answer[] };
+type Submission = { id: string; nik: string; eventDate: string; shift: "DAY" | "NIGHT" | "MOBILE"; category: string; submittedAt: string; totalScore: number; fatigueStatus: string; answers: Answer[]; approvalStatus?: "QUEUED" | "PENDING" | "APPROVED" | "REJECTED" | "LEGACY" | "NOT_REQUIRED"; approvedAt?: string | null; approvalNote?: string | null; approver?: { name: string; nik: string | null; jabatan: string | null } | null; punctualityStatus?: "ON_TIME" | "LATE"; lateReason?: string | null };
 const localTodayWita = () => {
   const parts = new Intl.DateTimeFormat("en-CA", {
     timeZone: "Asia/Makassar", year: "numeric", month: "2-digit", day: "2-digit",
@@ -40,11 +40,12 @@ export default function FTW() {
   const [form, setForm] = useState<Questionnaire | null>(null);
   const [answers, setAnswers] = useState<Record<string, Answer>>({});
   const [eventDate, setEventDate] = useState(localTodayWita);
-  const [shift, setShift] = useState<"DAY" | "NIGHT">(getWitaShift);
+  const [shift, setShift] = useState<"DAY" | "NIGHT" | "MOBILE">(getWitaShift);
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
   const [history, setHistory] = useState<Submission[]>([]);
+  const [lateReason, setLateReason] = useState("");
   const [submittedSummary, setSubmittedSummary] = useState<Submission | null>(null);
   const canUseFtw = ["admin", "pjo", "supervisor", "worker"].includes(role);
   const canMonitor = ["admin", "pjo", "supervisor"].includes(role);
@@ -75,17 +76,17 @@ export default function FTW() {
   }, [isAuthenticated, role, canUseFtw]);
 
   const todayWita = localTodayWita();
-  const currentWitaShift = getWitaShift();
-  const isPastEventDate = eventDate < todayWita;
   const isFutureEventDate = eventDate > todayWita;
-  const canSelectFtwShift = (value: "DAY" | "NIGHT") =>
-    isPastEventDate || (!isFutureEventDate && value === currentWitaShift);
-
-  useEffect(() => {
-    if (!isPastEventDate && shift !== currentWitaShift) setShift(currentWitaShift);
-  }, [eventDate, currentWitaShift, shift]);
-
   const alreadySubmitted = history.find(item => item.nik === nik && item.eventDate === eventDate && item.shift === shift);
+  const isLateSubmission = (() => {
+    if (eventDate < todayWita) return true;
+    if (eventDate > todayWita) return false;
+    const parts = new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Makassar", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).formatToParts(new Date());
+    const hour = Number(parts.find(part => part.type === "hour")?.value ?? 0);
+    const minute = Number(parts.find(part => part.type === "minute")?.value ?? 0);
+    const deadline = shift === "NIGHT" ? 21 * 60 : 9 * 60;
+    return hour * 60 + minute > deadline;
+  })();
   const requiredCount = form?.questions.filter(q => q.isRequired).length ?? 0;
   const answeredCount = useMemo(() => form?.questions.filter(q => q.isRequired).filter(q => {
     const a = answers[q.id];
@@ -103,11 +104,15 @@ export default function FTW() {
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!form) return;
-    if (isFutureEventDate || !canSelectFtwShift(shift)) {
-      const message = "Pengisian FTW hanya dapat dilakukan pada shift yang sedang berjalan sesuai waktu WITA.";
+    if (isFutureEventDate) {
+      const message = "Pengisian FTW tidak dapat dilakukan untuk tanggal mendatang.";
       setError(message);
       toast({ title: "Shift belum dimulai", description: message, variant: "destructive" });
       return;
+    }
+    if (isLateSubmission && !lateReason.trim()) {
+      const message = "Alasan keterlambatan wajib diisi setelah batas H+2 jam.";
+      setError(message); toast({ title: "Alasan keterlambatan diperlukan", description: message, variant: "destructive" }); return;
     }
     setError(""); setSubmitting(true);
     try {
@@ -121,7 +126,7 @@ export default function FTW() {
         return Boolean(answer.selectedOptionIds?.length);
       }).map(q => ({ questionId: q.id, ...(answers[q.id] ?? {}) }));
       await customFetch("/api/ftw/submissions", {
-        method: "POST", body: JSON.stringify({ eventDate, shift, answers: payload }),
+        method: "POST", body: JSON.stringify({ eventDate, shift, answers: payload, lateReason: isLateSubmission ? lateReason.trim() : "" }),
         responseType: "json", credentials: "include",
       });
       toast({ title: "FTW berhasil dikirim", description: "Jawaban berhasil disimpan." });
@@ -147,16 +152,16 @@ export default function FTW() {
         {form.description && <p className="text-sm text-muted-foreground">{form.description}</p>}
         <div className="grid gap-3 sm:grid-cols-2">
           <div><label className="mb-1 block text-sm font-medium">Tanggal Pemeriksaan</label><Input type="date" value={eventDate} onChange={e => setEventDate(e.target.value)} required /></div>
-          <div><label className="mb-1 block text-sm font-medium">Shift</label><select className="h-10 w-full rounded-md border bg-background px-3 text-sm" value={shift} onChange={e => { const next = e.target.value as "DAY" | "NIGHT"; if (canSelectFtwShift(next)) setShift(next); }}><option value="DAY" disabled={!canSelectFtwShift("DAY")}>Day Shift · 07:00–18:59 WITA</option><option value="NIGHT" disabled={!canSelectFtwShift("NIGHT")}>Night Shift · 19:00–06:59 WITA</option></select><p className="mt-1 text-xs text-muted-foreground">{isPastEventDate ? "Tanggal sebelumnya: kedua shift dapat dipilih." : isFutureEventDate ? "Tanggal mendatang belum dapat diisi." : `Shift aktif saat ini: ${currentWitaShift === "DAY" ? "Day Shift (07:00–18:59)" : "Night Shift (19:00–06:59)"} WITA.`}</p></div>
+          <div><label className="mb-1 block text-sm font-medium">Shift</label><select className="h-10 w-full rounded-md border bg-background px-3 text-sm" value={shift} onChange={e => { const next = e.target.value as "DAY" | "NIGHT" | "MOBILE"; setShift(next); }}><option value="DAY">Shift 1 · 07:00–09:00 batas H+2</option><option value="MOBILE">Tim Mobile · 07:00–09:00 batas H+2</option><option value="NIGHT">Shift 2 · 19:00–21:00 batas H+2</option></select><p className="mt-1 text-xs text-muted-foreground">{isFutureEventDate ? "Tanggal mendatang belum dapat diisi." : "Pilih shift sesuai kelompok kerja saat pemeriksaan dilakukan. Batas pengisian: Shift 1 dan Tim Mobile pukul 09:00 WITA; Shift 2 pukul 21:00 WITA."}</p></div>
         </div>
-        <div className="flex items-center justify-between gap-3"><p className="text-xs text-slate-600">Kategori: General · Terjawab: {alreadySubmitted ? requiredCount : answeredCount}/{requiredCount} pertanyaan wajib</p><span className={`rounded-full px-3 py-1 text-xs font-semibold ${alreadySubmitted ? "bg-emerald-100 text-emerald-800" : "bg-sky-100 text-sky-800"}`}>{alreadySubmitted ? "Sudah diisi" : "Wajib diisi"}</span></div>
+        <div className="flex min-w-0 flex-col gap-2 sm:flex-row sm:items-center sm:justify-between"><p className="min-w-0 text-xs leading-relaxed text-slate-600">Kategori: General · Terjawab: {alreadySubmitted ? requiredCount : answeredCount}/{requiredCount} pertanyaan wajib</p><span className={`inline-flex w-fit shrink-0 items-center rounded-full px-3 py-1 text-xs font-semibold leading-5 ${alreadySubmitted ? "bg-emerald-100 text-emerald-800" : "bg-sky-100 text-sky-800"}`}>{alreadySubmitted ? "Sudah diisi" : "Wajib diisi"}</span></div>
       </div>
       {alreadySubmitted ? (
         <section className={`rounded-xl border p-4 shadow-sm sm:p-6 ${statusCardTone(alreadySubmitted.fatigueStatus).card}`}>
           <div className="flex flex-col items-center gap-3 sm:flex-row sm:items-start sm:gap-4"><img src={statusMascot(alreadySubmitted.fatigueStatus)} alt={`Maskot ${statusLabel(alreadySubmitted.fatigueStatus)}`} className="h-28 w-24 shrink-0 object-contain sm:h-44 sm:w-36" /><div className="w-full min-w-0">
             <h2 className={`text-lg font-bold ${statusCardTone(alreadySubmitted.fatigueStatus).heading}`}>FTW sudah diisi untuk shift ini</h2>
-            <p className={`mt-1 text-sm ${statusCardTone(alreadySubmitted.fatigueStatus).body}`}>Kamu sudah mengirim pemeriksaan pada {formatDate(alreadySubmitted.eventDate)} untuk {alreadySubmitted.shift === "DAY" ? "Day Shift" : "Night Shift"}. Pengisian FTW hanya dapat dilakukan satu kali dalam satu shift.</p>
-            <div className={`mt-4 rounded-lg border bg-white p-4 ${statusCardTone(alreadySubmitted.fatigueStatus).detail}`}><p className="text-xs text-slate-500">Status pemeriksaan</p><p className={`mt-1 font-semibold ${statusCardTone(alreadySubmitted.fatigueStatus).heading}`}>{statusLabel(alreadySubmitted.fatigueStatus)}</p><p className="mt-1 text-sm text-slate-600">Total skor: {alreadySubmitted.totalScore}</p></div>
+            <p className={`mt-1 text-sm ${statusCardTone(alreadySubmitted.fatigueStatus).body}`}>Kamu sudah mengirim pemeriksaan pada {formatDate(alreadySubmitted.eventDate)} untuk {alreadySubmitted.shift === "DAY" ? "Shift 1" : alreadySubmitted.shift === "MOBILE" ? "Tim Mobile" : "Shift 2"}. Pengisian FTW hanya dapat dilakukan satu kali dalam satu shift.</p>
+            <div className={`mt-4 rounded-lg border bg-white p-4 ${statusCardTone(alreadySubmitted.fatigueStatus).detail}`}><p className="text-xs text-slate-500">Status pemeriksaan</p><p className={`mt-1 font-semibold ${statusCardTone(alreadySubmitted.fatigueStatus).heading}`}>{statusLabel(alreadySubmitted.fatigueStatus)}</p><p className="mt-1 text-sm text-slate-600">Total skor: {alreadySubmitted.totalScore}</p></div><div className="mt-3 grid gap-2 sm:grid-cols-2"><div className="rounded-lg border border-slate-200 bg-white p-3"><p className="text-xs text-slate-500">Ketepatan pelaporan</p><p className={`mt-1 text-sm font-semibold ${alreadySubmitted.punctualityStatus === "LATE" ? "text-amber-700" : "text-emerald-700"}`}>{alreadySubmitted.punctualityStatus === "LATE" ? "Terlambat" : "Tepat Waktu"}</p>{alreadySubmitted.lateReason && <p className="mt-1 text-xs text-slate-500">Alasan: {alreadySubmitted.lateReason}</p>}</div><div className="rounded-lg border border-slate-200 bg-white p-3"><p className="text-xs text-slate-500">Status approval</p><p className="mt-1 text-sm font-semibold text-slate-800">{alreadySubmitted.approvalStatus === "NOT_REQUIRED" ? "Tidak Perlu Approval" : alreadySubmitted.approvalStatus === "APPROVED" ? "Approved" : alreadySubmitted.approvalStatus === "REJECTED" ? "Rejected" : alreadySubmitted.approvalStatus === "QUEUED" ? "Menunggu P5M / penanggung jawab" : "Menunggu Approval Pengawas"}</p>{alreadySubmitted.approver && <p className="mt-1 text-xs text-slate-600">Disetujui oleh {alreadySubmitted.approver.name}{alreadySubmitted.approver.jabatan ? " · "+alreadySubmitted.approver.jabatan : ""} pada {alreadySubmitted.approvedAt ? new Date(alreadySubmitted.approvedAt).toLocaleString("id-ID") : "—"}</p>}{alreadySubmitted.approvalNote && <p className="mt-1 text-xs text-slate-600">Catatan: {alreadySubmitted.approvalNote}</p>}</div></div>
           </div></div>
         </section>
       ) : (
@@ -172,7 +177,8 @@ export default function FTW() {
               {q.options.some(option => answers[q.id]?.selectedOptionIds?.includes(option.id) && (option.requiresNote || option.score > 0)) && <div className="space-y-1 rounded-lg border border-rose-200 bg-rose-50 p-3"><label className="text-xs font-semibold text-rose-800">Jelaskan alasan jawaban yang dipilih (wajib)</label><textarea className="min-h-20 w-full rounded-md border border-rose-200 bg-white p-3 text-sm" value={answers[q.id]?.note ?? ""} onChange={e=>setAnswer(q,{...answers[q.id],note:e.target.value})} placeholder="Tuliskan alasan atau kondisi yang dialami..." required /></div>}
             </section>
           ))}
-          {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+          {isLateSubmission && <section className="space-y-3 rounded-xl border border-amber-200 bg-amber-50/70 p-4"><div><h3 className="font-semibold text-amber-950">Batas pengisian H+2 jam telah lewat</h3><p className="mt-1 text-sm text-amber-900">Isi alasan keterlambatan untuk melanjutkan pengiriman FTW.</p></div><label className="block space-y-1 text-sm font-medium text-amber-950">Alasan keterlambatan<textarea className="min-h-20 w-full rounded-md border border-amber-200 bg-white p-3 text-sm text-slate-900" value={lateReason} onChange={e=>setLateReason(e.target.value)} placeholder="Jelaskan alasan keterlambatan..." maxLength={1000} required/></label></section>}
+      {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
           <Button type="submit" disabled={submitting || answeredCount !== requiredCount} className="w-full">{submitting ? "Mengirim..." : "Kirim FTW"}</Button>
         </form>
       )}
