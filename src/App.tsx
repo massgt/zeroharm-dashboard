@@ -27,6 +27,7 @@ import P5MManagement from "@/pages/p5m-management";
 import P5MMonitoring from "@/pages/p5m-monitoring";
 import ReportDiscipline from "@/pages/report-discipline";
 import { GlobalSearchProvider } from "@/search/global-search-context";
+import DomainAnnouncement from "@/pages/domain-announcement";
 
 const queryClient = new QueryClient();
 
@@ -90,6 +91,13 @@ function Router() {
 }
 
 function App() {
+  const params = typeof window !== "undefined" ? new URLSearchParams(window.location.search) : null;
+  const isLegacyDomain = typeof window !== "undefined"
+    && ((window.location.hostname === "m-safe.vercel.app" && params?.get("legacy") !== "1")
+      || params?.get("announcement-preview") === "1");
+
+  if (isLegacyDomain) return <DomainAnnouncement />;
+
   return (
     <QueryClientProvider client={queryClient}>
       <AuthProvider>
