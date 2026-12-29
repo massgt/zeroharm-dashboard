@@ -14,7 +14,7 @@ type DisciplineData = {
     approval: { decided: number; onTime: number; late: number; percent: number; overduePending: number; queued: number };
     rejected: number; pending: number;
   };
-  ftw: Array<{ id: string; nik: string; name: string | null; eventDate: string; shiftLabel: string; submittedAt: string; submitStatus: string; lateReason: string | null; approvalStatus: string; approvedAt: string | null; approvalTimeliness: string | null; assignedSupervisorUserId: string | null; supervisorName: string | null; supervisorNik: string | null; approvalNote: string | null; deadline: string | null }>;
+  ftw: Array<{ id: string; nik: string; name: string | null; eventDate: string; shiftLabel: string; submittedAt: string; submitStatus: string; lateReason: string | null; approvalStatus: string; approvedAt: string | null; approvalTimeliness: string | null; assignedSupervisorUserId: string | null; supervisorName: string | null; supervisorNik: string | null; approvalNote: string | null; approvalLateReason: string | null; deadline: string | null }>;
   p5m: Array<{ id: string; nik: string | null; name: string | null; scheduleDate: string; shiftLabel: string; submittedAt: string; submitStatus: string; lateReason: string | null }>;
   overduePending: Array<{ id: string; nik: string; name: string | null; eventDate: string; shiftLabel: string; submittedAt: string }>;
   queued: Array<{ id: string; nik: string; name: string | null; eventDate: string; shiftLabel: string }>;
