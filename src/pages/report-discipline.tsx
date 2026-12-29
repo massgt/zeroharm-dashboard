@@ -19,7 +19,7 @@ type DisciplineData = {
   overduePending: Array<{ id: string; nik: string; name: string | null; eventDate: string; shiftLabel: string; submittedAt: string }>;
   queued: Array<{ id: string; nik: string; name: string | null; eventDate: string; shiftLabel: string }>;
   trend: Array<{ date: string; ftwPercent: number; p5mPercent: number; ftwCount: number; p5mCount: number }>;
-  approvalLate: Array<{ id: string; nik: string; name: string | null; eventDate: string; shiftLabel: string; approvedAt: string | null; submittedAt: string; submitStatus: string; supervisorName: string | null; supervisorNik: string | null; submitLateReason: string | null; approvalLateReason: string | null; deadline: string | null }>;
+  approvalLate: Array<{ id: string; nik: string; name: string | null; eventDate: string; shiftLabel: string; approvedAt: string | null; submittedAt: string; submitStatus: string; supervisorName: string | null; supervisorNik: string | null; submitLateReason: string | null; approvalLateReason: string | null; approvalStatus: string; lateReason: string | null; approvalNote: string | null; deadline: string | null }>;
 };
 
 const dateLabel = (value: string) => new Date(value).toLocaleString("id-ID", { timeZone: "Asia/Makassar", dateStyle: "medium", timeStyle: "short" });
