@@ -25,7 +25,7 @@ export function Toaster() {
           <Toast
             key={id}
             {...props}
-            duration={isSuccess ? (isAuthSuccess ? 1800 : 2200) : props.duration}
+            duration={isSuccess ? (isAuthSuccess ? 800 : 2200) : props.duration}
             className={
               isSuccess
                 ? "auth-success-toast pointer-events-auto relative flex w-full max-w-[340px] flex-col items-center gap-2 overflow-hidden rounded-2xl border border-emerald-100 bg-white px-6 py-5 text-center shadow-2xl"
@@ -56,7 +56,7 @@ export function Toaster() {
       <ToastViewport
         className={
           hasCenteredSuccess
-            ? "auth-success-viewport !fixed !inset-0 !bottom-0 !right-0 !top-0 !z-[100] !flex !h-screen !w-screen !max-w-none !translate-x-0 !translate-y-0 !flex-col !items-center !justify-center !p-4 pointer-events-none"
+            ? "auth-success-viewport !fixed !inset-0 !bottom-0 !right-0 !top-0 !z-[90] !flex !h-screen !w-screen !max-w-none !translate-x-0 !translate-y-0 !flex-col !items-center !justify-center !p-4 pointer-events-none"
             : undefined
         }
       />
