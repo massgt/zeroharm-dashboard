@@ -49,6 +49,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
 	const [pushEnabled, setPushEnabled] = useState(false);
 	const [pushBusy, setPushBusy] = useState(false);
 	const [pushDeviceCount, setPushDeviceCount] = useState(0);
+	const [pushWelcomeOpen, setPushWelcomeOpen] = useState(false);
 	const [notificationPage, setNotificationPage] = useState(1);
 	const notificationPageSize = 7;
 	const notificationPageCount = Math.max(1, Math.ceil(notifications.length / notificationPageSize));
@@ -131,9 +132,17 @@ export function Layout({ children }: { children: React.ReactNode }) {
 			} else setPushEnabled(false);
 		} catch { setPushEnabled(false); }
 	};
+	useEffect(() => {
+		if (!isAuthenticated || !("Notification" in window)) return;
+		if (Notification.permission === "granted" || Notification.permission === "denied") return;
+		if (window.localStorage.getItem("mvm-push-onboarding-dismissed") === "1") return;
+		setPushWelcomeOpen(true);
+	}, [isAuthenticated]);
 	useEffect(() => { void loadPushDevices(); }, [isAuthenticated]);
 
 	const enablePushOnThisDevice = async () => {
+		setPushWelcomeOpen(false);
+		window.localStorage.setItem("mvm-push-onboarding-dismissed", "1");
 		if (pushBusy) return;
 		if (!("serviceWorker" in navigator) || !("PushManager" in window) || !("Notification" in window)) {
 			toast({ title: "Perangkat belum mendukung", description: "Browser ini belum mendukung Web Push.", variant: "destructive" });
@@ -735,6 +744,16 @@ ${sidebarOpen ? "translate-x-0" : "-translate-x-full"}
 
 					{/* Right actions */}
 					<div className="flex shrink-0 items-center gap-1 md:gap-4">
+						{pushWelcomeOpen && <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/50 p-4" role="dialog" aria-modal="true" aria-labelledby="push-welcome-title">
+							<div className="w-full max-w-sm rounded-xl border bg-card p-5 shadow-2xl">
+								<h2 id="push-welcome-title" className="text-base font-semibold">Aktifkan notifikasi perangkat?</h2>
+								<p className="mt-2 text-sm leading-relaxed text-muted-foreground">Izinkan Zero Harm 2.0 mengirim pemberitahuan penting meskipun dashboard tidak sedang dibuka. Izin browser hanya akan diminta setelah Anda menekan tombol di bawah.</p>
+								<div className="mt-4 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+									<Button variant="outline" onClick={() => { setPushWelcomeOpen(false); window.localStorage.setItem("mvm-push-onboarding-dismissed", "1"); }}>Nanti saja</Button>
+									<Button onClick={() => { window.localStorage.setItem("mvm-push-onboarding-dismissed", "1"); void enablePushOnThisDevice(); }}>Aktifkan Notifikasi</Button>
+								</div>
+							</div>
+						</div>}
 						<div ref={notificationMenuRef} className="relative">
 							<Button
 								variant="ghost"
@@ -748,7 +767,7 @@ ${sidebarOpen ? "translate-x-0" : "-translate-x-full"}
 								<Bell className="h-5 w-5" />
 								{unreadNotificationCount > 0 && <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-destructive px-1 text-[10px] font-bold text-white">{unreadNotificationCount > 99 ? "99+" : unreadNotificationCount}</span>}
 							</Button>
-							{notificationsOpen && isAuthenticated && <div className="absolute right-0 top-11 z-50 w-[min(92vw,24rem)] rounded-xl border bg-card shadow-xl">
+							{notificationsOpen && isAuthenticated && <div className="fixed inset-x-2 top-[4.25rem] z-50 mx-auto w-auto max-w-sm rounded-xl border bg-card shadow-xl sm:absolute sm:inset-x-auto sm:right-0 sm:top-11 sm:mx-0 sm:w-[min(92vw,24rem)]">
 								<div className="flex items-center justify-between border-b p-3"><div><p className="font-semibold">Notifikasi</p><p className="text-xs text-muted-foreground">{unreadNotificationCount} belum dibaca</p></div><Button size="sm" variant="ghost" disabled={unreadNotificationCount===0} onClick={() => void markAllNotificationsRead()}>Tandai semua dibaca</Button></div>
 
 								<div className="border-b p-3">
@@ -761,7 +780,7 @@ ${sidebarOpen ? "translate-x-0" : "-translate-x-full"}
 										{pushEnabled && <Button size="sm" variant="outline" disabled={pushBusy} onClick={() => void sendTestPush()}>Tes notifikasi</Button>}
 									</div>
 								</div>
-								<div className="max-h-[65vh] overflow-y-auto p-2">
+								<div className="max-h-[calc(100dvh-5.5rem)] overflow-y-auto overscroll-contain p-2 sm:max-h-[65vh]">
 									{notificationsLoading ? <p className="p-4 text-center text-sm text-muted-foreground">Memuat notifikasi...</p> : notifications.length===0 ? <p className="p-4 text-center text-sm text-muted-foreground">Belum ada notifikasi.</p> : visibleNotifications.map(item => <button key={item.id} type="button" onClick={() => { void openNotification(item); }} className={`mb-1 w-full rounded-lg p-3 text-left transition-colors hover:bg-muted/70 ${item.readAt ? "opacity-70" : "bg-primary/5"}`}><div className="flex items-start justify-between gap-2"><p className="text-sm font-semibold">{item.title}</p>{!item.readAt && <span className="mt-1 h-2 w-2 shrink-0 rounded-full bg-primary"/>}</div><p className="mt-1 text-xs leading-relaxed text-muted-foreground">{item.message}</p><p className="mt-2 text-[10px] text-muted-foreground">{new Date(item.createdAt).toLocaleString("id-ID", { timeZone: "Asia/Makassar" })} WITA</p></button>)}
 									{notifications.length > notificationPageSize && <div className="flex items-center justify-between border-t px-3 py-2">
 										<span className="text-[11px] text-muted-foreground">Halaman {notificationPage} dari {notificationPageCount} · {notifications.length} notifikasi</span>
