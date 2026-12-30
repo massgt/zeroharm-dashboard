@@ -134,15 +134,13 @@ export function Layout({ children }: { children: React.ReactNode }) {
 	};
 	useEffect(() => {
 		if (!isAuthenticated || !("Notification" in window)) return;
-		if (Notification.permission === "granted" || Notification.permission === "denied") return;
-		if (window.localStorage.getItem("mvm-push-onboarding-dismissed") === "1") return;
+		if (Notification.permission === "granted") return;
 		setPushWelcomeOpen(true);
 	}, [isAuthenticated]);
 	useEffect(() => { void loadPushDevices(); }, [isAuthenticated]);
 
 	const enablePushOnThisDevice = async () => {
 		setPushWelcomeOpen(false);
-		window.localStorage.setItem("mvm-push-onboarding-dismissed", "1");
 		if (pushBusy) return;
 		if (!("serviceWorker" in navigator) || !("PushManager" in window) || !("Notification" in window)) {
 			toast({ title: "Perangkat belum mendukung", description: "Browser ini belum mendukung Web Push.", variant: "destructive" });
@@ -747,10 +745,10 @@ ${sidebarOpen ? "translate-x-0" : "-translate-x-full"}
 						{pushWelcomeOpen && <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/50 p-4" role="dialog" aria-modal="true" aria-labelledby="push-welcome-title">
 							<div className="w-full max-w-sm rounded-xl border bg-card p-5 shadow-2xl">
 								<h2 id="push-welcome-title" className="text-base font-semibold">Aktifkan notifikasi perangkat?</h2>
-								<p className="mt-2 text-sm leading-relaxed text-muted-foreground">Izinkan Zero Harm 2.0 mengirim pemberitahuan penting meskipun dashboard tidak sedang dibuka. Izin browser hanya akan diminta setelah Anda menekan tombol di bawah.</p>
+								<p className="mt-2 text-sm leading-relaxed text-muted-foreground">{Notification.permission === "denied" ? "Izin notifikasi saat ini diblokir oleh browser. Ubah izin Notifications menjadi Allow melalui pengaturan situs browser, lalu muat ulang dashboard untuk mengaktifkannya." : "Izinkan Zero Harm 2.0 mengirim pemberitahuan penting meskipun dashboard tidak sedang dibuka. Izin browser hanya akan diminta setelah Anda menekan tombol di bawah."}</p>
 								<div className="mt-4 flex flex-col items-center gap-2">
-									<Button className="w-full" onClick={() => { window.localStorage.setItem("mvm-push-onboarding-dismissed", "1"); void enablePushOnThisDevice(); }}>Aktifkan Notifikasi</Button>
-									<button type="button" className="text-xs text-muted-foreground underline-offset-4 hover:text-foreground hover:underline" onClick={() => { setPushWelcomeOpen(false); window.localStorage.setItem("mvm-push-onboarding-dismissed", "1"); }}>Nanti saja</button>
+									<Button className="w-full" onClick={() => { if (Notification.permission === "denied") { toast({ title: "Izin notifikasi diblokir", description: "Klik ikon pengaturan situs di samping alamat browser, ubah Notifications menjadi Allow, lalu muat ulang dashboard." }); return; } void enablePushOnThisDevice(); }}>Aktifkan Notifikasi</Button>
+									<button type="button" className="text-xs text-muted-foreground underline-offset-4 hover:text-foreground hover:underline" onClick={() => setPushWelcomeOpen(false)}>Nanti saja</button>
 								</div>
 							</div>
 						</div>}
