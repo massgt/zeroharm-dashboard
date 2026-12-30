@@ -748,9 +748,9 @@ ${sidebarOpen ? "translate-x-0" : "-translate-x-full"}
 							<div className="w-full max-w-sm rounded-xl border bg-card p-5 shadow-2xl">
 								<h2 id="push-welcome-title" className="text-base font-semibold">Aktifkan notifikasi perangkat?</h2>
 								<p className="mt-2 text-sm leading-relaxed text-muted-foreground">Izinkan Zero Harm 2.0 mengirim pemberitahuan penting meskipun dashboard tidak sedang dibuka. Izin browser hanya akan diminta setelah Anda menekan tombol di bawah.</p>
-								<div className="mt-4 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-									<Button variant="outline" onClick={() => { setPushWelcomeOpen(false); window.localStorage.setItem("mvm-push-onboarding-dismissed", "1"); }}>Nanti saja</Button>
-									<Button onClick={() => { window.localStorage.setItem("mvm-push-onboarding-dismissed", "1"); void enablePushOnThisDevice(); }}>Aktifkan Notifikasi</Button>
+								<div className="mt-4 flex flex-col items-center gap-2">
+									<Button className="w-full" onClick={() => { window.localStorage.setItem("mvm-push-onboarding-dismissed", "1"); void enablePushOnThisDevice(); }}>Aktifkan Notifikasi</Button>
+									<button type="button" className="text-xs text-muted-foreground underline-offset-4 hover:text-foreground hover:underline" onClick={() => { setPushWelcomeOpen(false); window.localStorage.setItem("mvm-push-onboarding-dismissed", "1"); }}>Nanti saja</button>
 								</div>
 							</div>
 						</div>}
