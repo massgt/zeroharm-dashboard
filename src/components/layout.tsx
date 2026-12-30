@@ -123,13 +123,27 @@ export function Layout({ children }: { children: React.ReactNode }) {
 	const loadPushDevices = async () => {
 		if (!isAuthenticated) { setPushEnabled(false); setPushDeviceCount(0); return; }
 		try {
-			const rows = await customFetch<Array<{ id: string; endpoint: string }>>("/api/notifications/push-subscriptions", { responseType: "json", credentials: "include" });
-			setPushDeviceCount(rows.length);
-			if ("serviceWorker" in navigator && "PushManager" in window) {
-				const registration = await navigator.serviceWorker.getRegistration("/");
-				const subscription = await registration?.pushManager.getSubscription();
-				setPushEnabled(!!subscription && rows.some(row => row.endpoint === subscription.endpoint));
+			let rows = await customFetch<Array<{ id: string; endpoint: string }>>("/api/notifications/push-subscriptions", { responseType: "json", credentials: "include" });
+			if ("serviceWorker" in navigator && "PushManager" in window && "Notification" in window && Notification.permission === "granted") {
+				const registration = await navigator.serviceWorker.ready;
+				let subscription = await registration.pushManager.getSubscription();
+				if (!subscription) {
+					const keyResult = await customFetch<{ publicKey: string }>("/api/notifications/push-public-key", { responseType: "json", credentials: "include" });
+					subscription = await registration.pushManager.subscribe({
+						userVisibleOnly: true,
+						applicationServerKey: decodeVapidPublicKey(keyResult.publicKey),
+					});
+				}
+				if (!rows.some(row => row.endpoint === subscription!.endpoint)) {
+					await customFetch("/api/notifications/push-subscriptions", {
+						method: "POST", responseType: "json", credentials: "include",
+						body: JSON.stringify(subscription.toJSON()),
+					});
+					rows = await customFetch<Array<{ id: string; endpoint: string }>>("/api/notifications/push-subscriptions", { responseType: "json", credentials: "include" });
+				}
+				setPushEnabled(rows.some(row => row.endpoint === subscription!.endpoint));
 			} else setPushEnabled(false);
+			setPushDeviceCount(rows.length);
 		} catch { setPushEnabled(false); }
 	};
 	useEffect(() => {
