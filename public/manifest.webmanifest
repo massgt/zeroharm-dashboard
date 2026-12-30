@@ -1,0 +1,14 @@
+{
+  "id": "/",
+  "name": "M-Safety Dashboard",
+  "short_name": "M-Safety",
+  "description": "Dashboard Zero Harm 2.0 - PT Minergo Visi Maxima",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#7f1d1d",
+  "icons": [
+    { "src": "/LogoMVM.png", "sizes": "any", "type": "image/png", "purpose": "any maskable" }
+  ]
+}
