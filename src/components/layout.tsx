@@ -30,6 +30,13 @@ import userLogo from "@/assets/user.png";
 
 type UserNotification = { id: string; type: string; title: string; message: string; entityType?: string | null; entityId?: string | null; readAt?: string | null; createdAt: string };
 
+function decodeVapidPublicKey(value: string): Uint8Array {
+	const padding = "=".repeat((4 - value.length % 4) % 4);
+	const base64 = (value + padding).replace(/-/g, "+").replace(/_/g, "/");
+	const raw = window.atob(base64);
+	return Uint8Array.from(raw, character => character.charCodeAt(0));
+}
+
 export function Layout({ children }: { children: React.ReactNode }) {
 	const [location, setLocation] = useLocation();
 	const [sidebarOpen, setSidebarOpen] = useState(false);
@@ -39,6 +46,9 @@ export function Layout({ children }: { children: React.ReactNode }) {
 	const [notificationsOpen, setNotificationsOpen] = useState(false);
 	const [notifications, setNotifications] = useState<UserNotification[]>([]);
 	const [notificationsLoading, setNotificationsLoading] = useState(false);
+	const [pushEnabled, setPushEnabled] = useState(false);
+	const [pushBusy, setPushBusy] = useState(false);
+	const [pushDeviceCount, setPushDeviceCount] = useState(0);
 	const [notificationPage, setNotificationPage] = useState(1);
 	const notificationPageSize = 7;
 	const notificationPageCount = Math.max(1, Math.ceil(notifications.length / notificationPageSize));
@@ -108,6 +118,85 @@ export function Layout({ children }: { children: React.ReactNode }) {
 		const interval = window.setInterval(() => { void refreshNotifications(); }, 60000);
 		return () => { active = false; window.clearInterval(interval); };
 	}, [isAuthenticated]);
+
+	const loadPushDevices = async () => {
+		if (!isAuthenticated) { setPushEnabled(false); setPushDeviceCount(0); return; }
+		try {
+			const rows = await customFetch<Array<{ id: string; endpoint: string }>>("/api/notifications/push-subscriptions", { responseType: "json", credentials: "include" });
+			setPushDeviceCount(rows.length);
+			if ("serviceWorker" in navigator && "PushManager" in window) {
+				const registration = await navigator.serviceWorker.getRegistration("/");
+				const subscription = await registration?.pushManager.getSubscription();
+				setPushEnabled(!!subscription && rows.some(row => row.endpoint === subscription.endpoint));
+			} else setPushEnabled(false);
+		} catch { setPushEnabled(false); }
+	};
+	useEffect(() => { void loadPushDevices(); }, [isAuthenticated]);
+
+	const enablePushOnThisDevice = async () => {
+		if (pushBusy) return;
+		if (!("serviceWorker" in navigator) || !("PushManager" in window) || !("Notification" in window)) {
+			toast({ title: "Perangkat belum mendukung", description: "Browser ini belum mendukung Web Push.", variant: "destructive" });
+			return;
+		}
+		if (!window.isSecureContext) {
+			toast({ title: "Koneksi tidak aman", description: "Aktivasi notifikasi memerlukan HTTPS.", variant: "destructive" });
+			return;
+		}
+		setPushBusy(true);
+		try {
+			const keyResult = await customFetch<{ publicKey: string }>("/api/notifications/push-public-key", { responseType: "json", credentials: "include" });
+			const permission = Notification.permission === "default" ? await Notification.requestPermission() : Notification.permission;
+			if (permission !== "granted") throw new Error("Izin notifikasi tidak diberikan pada browser.");
+			const registration = await navigator.serviceWorker.ready;
+			let subscription = await registration.pushManager.getSubscription();
+			if (!subscription) {
+				subscription = await registration.pushManager.subscribe({
+					userVisibleOnly: true,
+					applicationServerKey: decodeVapidPublicKey(keyResult.publicKey),
+				});
+			}
+			await customFetch("/api/notifications/push-subscriptions", {
+				method: "POST", responseType: "json", credentials: "include",
+				body: JSON.stringify(subscription.toJSON()),
+			});
+			setPushEnabled(true);
+			await loadPushDevices();
+			toast({ title: "Notifikasi perangkat aktif", description: "Perangkat ini sudah terdaftar untuk menerima push notification." });
+		} catch (error) {
+			toast({ title: "Aktivasi notifikasi gagal", description: error instanceof Error ? error.message : "Terjadi kesalahan.", variant: "destructive" });
+		} finally { setPushBusy(false); }
+	};
+	const disablePushOnThisDevice = async () => {
+		if (pushBusy) return;
+		setPushBusy(true);
+		try {
+			const registration = await navigator.serviceWorker.getRegistration("/");
+			const subscription = await registration?.pushManager.getSubscription();
+			if (subscription) {
+				const rows = await customFetch<Array<{ id: string; endpoint: string }>>("/api/notifications/push-subscriptions", { responseType: "json", credentials: "include" });
+				const current = rows.find(row => row.endpoint === subscription.endpoint);
+				if (current) await customFetch("/api/notifications/push-subscriptions/" + current.id, { method: "DELETE", responseType: "json", credentials: "include" });
+				await subscription.unsubscribe();
+			}
+			setPushEnabled(false);
+			await loadPushDevices();
+			toast({ title: "Notifikasi perangkat dinonaktifkan" });
+		} catch (error) {
+			toast({ title: "Tidak dapat menonaktifkan perangkat", description: error instanceof Error ? error.message : "Terjadi kesalahan.", variant: "destructive" });
+		} finally { setPushBusy(false); }
+	};
+	const sendTestPush = async () => {
+		if (pushBusy) return;
+		setPushBusy(true);
+		try {
+			const result = await customFetch<{ sent: number; total: number }>("/api/notifications/test-push", { method: "POST", responseType: "json", credentials: "include" });
+			toast({ title: "Tes push dikirim", description: result.sent + " dari " + result.total + " perangkat menerima permintaan push." });
+		} catch (error) {
+			toast({ title: "Tes push gagal", description: error instanceof Error ? error.message : "Terjadi kesalahan.", variant: "destructive" });
+		} finally { setPushBusy(false); }
+	};
+
 	const markNotificationRead = async (id: string) => {
 		try {
 			await customFetch("/api/notifications/" + id + "/read", { method: "PATCH", responseType: "json", credentials: "include" });
@@ -661,6 +750,17 @@ ${sidebarOpen ? "translate-x-0" : "-translate-x-full"}
 							</Button>
 							{notificationsOpen && isAuthenticated && <div className="absolute right-0 top-11 z-50 w-[min(92vw,24rem)] rounded-xl border bg-card shadow-xl">
 								<div className="flex items-center justify-between border-b p-3"><div><p className="font-semibold">Notifikasi</p><p className="text-xs text-muted-foreground">{unreadNotificationCount} belum dibaca</p></div><Button size="sm" variant="ghost" disabled={unreadNotificationCount===0} onClick={() => void markAllNotificationsRead()}>Tandai semua dibaca</Button></div>
+
+								<div className="border-b p-3">
+									<div className="mb-2 flex items-center justify-between gap-2">
+										<div><p className="text-sm font-medium">Notifikasi perangkat</p><p className="text-xs text-muted-foreground">{pushEnabled ? "Aktif di perangkat ini" : "Belum aktif di perangkat ini"} · {pushDeviceCount} perangkat terdaftar</p></div>
+										{pushEnabled ? <span className="rounded-full bg-emerald-100 px-2 py-1 text-xs font-medium text-emerald-700">Aktif</span> : <span className="rounded-full bg-muted px-2 py-1 text-xs text-muted-foreground">Nonaktif</span>}
+									</div>
+									<div className="flex flex-wrap gap-2">
+										{pushEnabled ? <Button size="sm" variant="outline" disabled={pushBusy} onClick={() => void disablePushOnThisDevice()}>Nonaktifkan perangkat ini</Button> : <Button size="sm" disabled={pushBusy} onClick={() => void enablePushOnThisDevice()}>{pushBusy ? "Memproses..." : "Aktifkan di perangkat ini"}</Button>}
+										{pushEnabled && <Button size="sm" variant="outline" disabled={pushBusy} onClick={() => void sendTestPush()}>Tes notifikasi</Button>}
+									</div>
+								</div>
 								<div className="max-h-[65vh] overflow-y-auto p-2">
 									{notificationsLoading ? <p className="p-4 text-center text-sm text-muted-foreground">Memuat notifikasi...</p> : notifications.length===0 ? <p className="p-4 text-center text-sm text-muted-foreground">Belum ada notifikasi.</p> : visibleNotifications.map(item => <button key={item.id} type="button" onClick={() => { void openNotification(item); }} className={`mb-1 w-full rounded-lg p-3 text-left transition-colors hover:bg-muted/70 ${item.readAt ? "opacity-70" : "bg-primary/5"}`}><div className="flex items-start justify-between gap-2"><p className="text-sm font-semibold">{item.title}</p>{!item.readAt && <span className="mt-1 h-2 w-2 shrink-0 rounded-full bg-primary"/>}</div><p className="mt-1 text-xs leading-relaxed text-muted-foreground">{item.message}</p><p className="mt-2 text-[10px] text-muted-foreground">{new Date(item.createdAt).toLocaleString("id-ID", { timeZone: "Asia/Makassar" })} WITA</p></button>)}
 									{notifications.length > notificationPageSize && <div className="flex items-center justify-between border-t px-3 py-2">
