@@ -8,4 +8,12 @@ import "./index.css";
 // to the matching backend deployment so Safari can persist HttpOnly sessions.
 setBaseUrl("");
 
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", () => {
+    void navigator.serviceWorker.register("/sw.js").catch((error) => {
+      console.error("Service Worker registration failed:", error);
+    });
+  });
+}
+
 createRoot(document.getElementById("root")!).render(<App />);

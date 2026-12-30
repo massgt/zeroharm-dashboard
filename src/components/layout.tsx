@@ -30,6 +30,13 @@ import userLogo from "@/assets/user.png";
 
 type UserNotification = { id: string; type: string; title: string; message: string; entityType?: string | null; entityId?: string | null; readAt?: string | null; createdAt: string };
 
+function decodeVapidPublicKey(value: string): Uint8Array {
+	const padding = "=".repeat((4 - value.length % 4) % 4);
+	const base64 = (value + padding).replace(/-/g, "+").replace(/_/g, "/");
+	const raw = window.atob(base64);
+	return Uint8Array.from(raw, character => character.charCodeAt(0));
+}
+
 export function Layout({ children }: { children: React.ReactNode }) {
 	const [location, setLocation] = useLocation();
 	const [sidebarOpen, setSidebarOpen] = useState(false);
@@ -39,6 +46,10 @@ export function Layout({ children }: { children: React.ReactNode }) {
 	const [notificationsOpen, setNotificationsOpen] = useState(false);
 	const [notifications, setNotifications] = useState<UserNotification[]>([]);
 	const [notificationsLoading, setNotificationsLoading] = useState(false);
+	const [pushEnabled, setPushEnabled] = useState(false);
+	const [pushBusy, setPushBusy] = useState(false);
+	const [pushDeviceCount, setPushDeviceCount] = useState(0);
+	const [pushWelcomeOpen, setPushWelcomeOpen] = useState(false);
 	const [notificationPage, setNotificationPage] = useState(1);
 	const notificationPageSize = 7;
 	const notificationPageCount = Math.max(1, Math.ceil(notifications.length / notificationPageSize));
@@ -108,6 +119,105 @@ export function Layout({ children }: { children: React.ReactNode }) {
 		const interval = window.setInterval(() => { void refreshNotifications(); }, 60000);
 		return () => { active = false; window.clearInterval(interval); };
 	}, [isAuthenticated]);
+
+	const loadPushDevices = async () => {
+		if (!isAuthenticated) { setPushEnabled(false); setPushDeviceCount(0); return; }
+		try {
+			let rows = await customFetch<Array<{ id: string; endpoint: string }>>("/api/notifications/push-subscriptions", { responseType: "json", credentials: "include" });
+			if ("serviceWorker" in navigator && "PushManager" in window && "Notification" in window && Notification.permission === "granted") {
+				const registration = await navigator.serviceWorker.ready;
+				let subscription = await registration.pushManager.getSubscription();
+				if (!subscription) {
+					const keyResult = await customFetch<{ publicKey: string }>("/api/notifications/push-public-key", { responseType: "json", credentials: "include" });
+					subscription = await registration.pushManager.subscribe({
+						userVisibleOnly: true,
+						applicationServerKey: decodeVapidPublicKey(keyResult.publicKey),
+					});
+				}
+				if (!rows.some(row => row.endpoint === subscription!.endpoint)) {
+					await customFetch("/api/notifications/push-subscriptions", {
+						method: "POST", responseType: "json", credentials: "include",
+						body: JSON.stringify(subscription.toJSON()),
+					});
+					rows = await customFetch<Array<{ id: string; endpoint: string }>>("/api/notifications/push-subscriptions", { responseType: "json", credentials: "include" });
+				}
+				setPushEnabled(rows.some(row => row.endpoint === subscription!.endpoint));
+			} else setPushEnabled(false);
+			setPushDeviceCount(rows.length);
+		} catch { setPushEnabled(false); }
+	};
+	useEffect(() => {
+		if (!isAuthenticated || !("Notification" in window)) return;
+		if (Notification.permission === "granted") return;
+		setPushWelcomeOpen(true);
+	}, [isAuthenticated]);
+	useEffect(() => { void loadPushDevices(); }, [isAuthenticated]);
+
+	const enablePushOnThisDevice = async () => {
+		setPushWelcomeOpen(false);
+		if (pushBusy) return;
+		if (!("serviceWorker" in navigator) || !("PushManager" in window) || !("Notification" in window)) {
+			toast({ title: "Perangkat belum mendukung", description: "Browser ini belum mendukung Web Push.", variant: "destructive" });
+			return;
+		}
+		if (!window.isSecureContext) {
+			toast({ title: "Koneksi tidak aman", description: "Aktivasi notifikasi memerlukan HTTPS.", variant: "destructive" });
+			return;
+		}
+		setPushBusy(true);
+		try {
+			const keyResult = await customFetch<{ publicKey: string }>("/api/notifications/push-public-key", { responseType: "json", credentials: "include" });
+			const permission = Notification.permission === "default" ? await Notification.requestPermission() : Notification.permission;
+			if (permission !== "granted") throw new Error("Izin notifikasi tidak diberikan pada browser.");
+			const registration = await navigator.serviceWorker.ready;
+			let subscription = await registration.pushManager.getSubscription();
+			if (!subscription) {
+				subscription = await registration.pushManager.subscribe({
+					userVisibleOnly: true,
+					applicationServerKey: decodeVapidPublicKey(keyResult.publicKey),
+				});
+			}
+			await customFetch("/api/notifications/push-subscriptions", {
+				method: "POST", responseType: "json", credentials: "include",
+				body: JSON.stringify(subscription.toJSON()),
+			});
+			setPushEnabled(true);
+			await loadPushDevices();
+			toast({ title: "Notifikasi perangkat aktif", description: "Perangkat ini sudah terdaftar untuk menerima push notification." });
+		} catch (error) {
+			toast({ title: "Aktivasi notifikasi gagal", description: error instanceof Error ? error.message : "Terjadi kesalahan.", variant: "destructive" });
+		} finally { setPushBusy(false); }
+	};
+	const disablePushOnThisDevice = async () => {
+		if (pushBusy) return;
+		setPushBusy(true);
+		try {
+			const registration = await navigator.serviceWorker.getRegistration("/");
+			const subscription = await registration?.pushManager.getSubscription();
+			if (subscription) {
+				const rows = await customFetch<Array<{ id: string; endpoint: string }>>("/api/notifications/push-subscriptions", { responseType: "json", credentials: "include" });
+				const current = rows.find(row => row.endpoint === subscription.endpoint);
+				if (current) await customFetch("/api/notifications/push-subscriptions/" + current.id, { method: "DELETE", responseType: "json", credentials: "include" });
+				await subscription.unsubscribe();
+			}
+			setPushEnabled(false);
+			await loadPushDevices();
+			toast({ title: "Notifikasi perangkat dinonaktifkan" });
+		} catch (error) {
+			toast({ title: "Tidak dapat menonaktifkan perangkat", description: error instanceof Error ? error.message : "Terjadi kesalahan.", variant: "destructive" });
+		} finally { setPushBusy(false); }
+	};
+	const sendTestPush = async () => {
+		if (pushBusy) return;
+		setPushBusy(true);
+		try {
+			const result = await customFetch<{ sent: number; total: number }>("/api/notifications/test-push", { method: "POST", responseType: "json", credentials: "include" });
+			toast({ title: "Tes push dikirim", description: result.sent + " dari " + result.total + " perangkat menerima permintaan push." });
+		} catch (error) {
+			toast({ title: "Tes push gagal", description: error instanceof Error ? error.message : "Terjadi kesalahan.", variant: "destructive" });
+		} finally { setPushBusy(false); }
+	};
+
 	const markNotificationRead = async (id: string) => {
 		try {
 			await customFetch("/api/notifications/" + id + "/read", { method: "PATCH", responseType: "json", credentials: "include" });
@@ -646,6 +756,16 @@ ${sidebarOpen ? "translate-x-0" : "-translate-x-full"}
 
 					{/* Right actions */}
 					<div className="flex shrink-0 items-center gap-1 md:gap-4">
+						{pushWelcomeOpen && <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/50 p-4" role="dialog" aria-modal="true" aria-labelledby="push-welcome-title">
+							<div className="w-full max-w-sm rounded-xl border bg-card p-5 shadow-2xl">
+								<h2 id="push-welcome-title" className="text-base font-semibold">Aktifkan notifikasi perangkat?</h2>
+								<p className="mt-2 text-sm leading-relaxed text-muted-foreground">{Notification.permission === "denied" ? "Izin notifikasi saat ini diblokir oleh browser. Ubah izin Notifications menjadi Allow melalui pengaturan situs browser, lalu muat ulang dashboard untuk mengaktifkannya." : "Izinkan Zero Harm 2.0 mengirim pemberitahuan penting meskipun dashboard tidak sedang dibuka. Izin browser hanya akan diminta setelah Anda menekan tombol di bawah."}</p>
+								<div className="mt-4 flex flex-col items-center gap-2">
+									<Button className="w-full" onClick={() => { if (Notification.permission === "denied") { toast({ title: "Izin notifikasi diblokir", description: "Klik ikon pengaturan situs di samping alamat browser, ubah Notifications menjadi Allow, lalu muat ulang dashboard." }); return; } void enablePushOnThisDevice(); }}>Aktifkan Notifikasi</Button>
+									<button type="button" className="text-xs text-muted-foreground underline-offset-4 hover:text-foreground hover:underline" onClick={() => setPushWelcomeOpen(false)}>Nanti saja</button>
+								</div>
+							</div>
+						</div>}
 						<div ref={notificationMenuRef} className="relative">
 							<Button
 								variant="ghost"
@@ -659,9 +779,20 @@ ${sidebarOpen ? "translate-x-0" : "-translate-x-full"}
 								<Bell className="h-5 w-5" />
 								{unreadNotificationCount > 0 && <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-destructive px-1 text-[10px] font-bold text-white">{unreadNotificationCount > 99 ? "99+" : unreadNotificationCount}</span>}
 							</Button>
-							{notificationsOpen && isAuthenticated && <div className="absolute right-0 top-11 z-50 w-[min(92vw,24rem)] rounded-xl border bg-card shadow-xl">
+							{notificationsOpen && isAuthenticated && <div className="fixed inset-x-2 top-[4.25rem] z-50 mx-auto w-auto max-w-sm rounded-xl border bg-card shadow-xl sm:absolute sm:inset-x-auto sm:right-0 sm:top-11 sm:mx-0 sm:w-[min(92vw,24rem)]">
 								<div className="flex items-center justify-between border-b p-3"><div><p className="font-semibold">Notifikasi</p><p className="text-xs text-muted-foreground">{unreadNotificationCount} belum dibaca</p></div><Button size="sm" variant="ghost" disabled={unreadNotificationCount===0} onClick={() => void markAllNotificationsRead()}>Tandai semua dibaca</Button></div>
-								<div className="max-h-[65vh] overflow-y-auto p-2">
+
+								<div className="border-b p-3">
+									<div className="mb-2 flex items-center justify-between gap-2">
+										<div><p className="text-sm font-medium">Notifikasi perangkat</p><p className="text-xs text-muted-foreground">{pushEnabled ? "Aktif di perangkat ini" : "Belum aktif di perangkat ini"} · {pushDeviceCount} perangkat terdaftar</p></div>
+										{pushEnabled ? <span className="rounded-full bg-emerald-100 px-2 py-1 text-xs font-medium text-emerald-700">Aktif</span> : <span className="rounded-full bg-muted px-2 py-1 text-xs text-muted-foreground">Nonaktif</span>}
+									</div>
+									<div className="flex flex-wrap gap-2">
+										{pushEnabled ? <Button size="sm" variant="outline" disabled={pushBusy} onClick={() => void disablePushOnThisDevice()}>Nonaktifkan perangkat ini</Button> : <Button size="sm" disabled={pushBusy} onClick={() => void enablePushOnThisDevice()}>{pushBusy ? "Memproses..." : "Aktifkan di perangkat ini"}</Button>}
+										{pushEnabled && <Button size="sm" variant="outline" disabled={pushBusy} onClick={() => void sendTestPush()}>Tes notifikasi</Button>}
+									</div>
+								</div>
+								<div className="max-h-[calc(100dvh-5.5rem)] overflow-y-auto overscroll-contain p-2 sm:max-h-[65vh]">
 									{notificationsLoading ? <p className="p-4 text-center text-sm text-muted-foreground">Memuat notifikasi...</p> : notifications.length===0 ? <p className="p-4 text-center text-sm text-muted-foreground">Belum ada notifikasi.</p> : visibleNotifications.map(item => <button key={item.id} type="button" onClick={() => { void openNotification(item); }} className={`mb-1 w-full rounded-lg p-3 text-left transition-colors hover:bg-muted/70 ${item.readAt ? "opacity-70" : "bg-primary/5"}`}><div className="flex items-start justify-between gap-2"><p className="text-sm font-semibold">{item.title}</p>{!item.readAt && <span className="mt-1 h-2 w-2 shrink-0 rounded-full bg-primary"/>}</div><p className="mt-1 text-xs leading-relaxed text-muted-foreground">{item.message}</p><p className="mt-2 text-[10px] text-muted-foreground">{new Date(item.createdAt).toLocaleString("id-ID", { timeZone: "Asia/Makassar" })} WITA</p></button>)}
 									{notifications.length > notificationPageSize && <div className="flex items-center justify-between border-t px-3 py-2">
 										<span className="text-[11px] text-muted-foreground">Halaman {notificationPage} dari {notificationPageCount} · {notifications.length} notifikasi</span>
