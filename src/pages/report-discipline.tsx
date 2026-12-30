@@ -4,7 +4,7 @@ import { useAuth } from "@/auth/auth-context";
 import { Button } from "@/components/ui/button";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { DataLoading } from "@/components/data-loading";
-import { AlertTriangle, CalendarClock, RefreshCw, FileSpreadsheet, Eye, X } from "lucide-react";
+import { AlertTriangle, CalendarClock, RefreshCw, FileSpreadsheet, Eye, X, Trash2 } from "lucide-react";
 import ExcelJS from "exceljs";
 
 type Metric = { submitted: number; onTime: number; late: number; percent: number };
