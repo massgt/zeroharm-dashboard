@@ -239,7 +239,8 @@ export function Layout({ children }: { children: React.ReactNode }) {
 		if (!item.readAt) await markNotificationRead(item.id);
 		setNotificationsOpen(false);
 		if (item.type === "P5M_CORRECTION_REQUESTED" || item.entityType === "p5m_responsibility_correction") setLocation("/approval/p5m-corrections");
-		else if (item.entityType === "ftw_submission") setLocation("/ftw/approval");
+		else if (item.type === "FTW_NEW_QUEUE") setLocation("/ftw/approval");
+		else if (item.entityType === "ftw_submission") setLocation("/ftw");
 	};
 
 	const handleLogout = async () => {
