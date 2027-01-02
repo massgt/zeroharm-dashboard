@@ -472,11 +472,26 @@ export default function SafetyTalkPostTest() {
         <p className="mt-1 max-w-3xl text-xs leading-relaxed text-sky-100 sm:text-sm">Kelola agenda, susun soal, publikasikan Post Test, dan pantau hasil peserta.</p>
       </header>
 
-      {!isParticipantLink && <section className="rounded-2xl border bg-white p-4 shadow-sm sm:p-5">
-        <details>
-          <summary className="cursor-pointer list-none font-semibold">Riwayat Post Test sebelumnya <span className="ml-2 rounded-full bg-slate-100 px-2 py-0.5 text-xs">{myHistory.length}</span></summary>
-          {historyLoading ? <p className="mt-3 text-sm text-muted-foreground">Memuat riwayat...</p> : myHistory.length === 0 ? <p className="mt-3 text-sm text-muted-foreground">Belum ada riwayat pengerjaan Post Test.</p> : <div className="mt-3 space-y-2">{myHistory.map(item => <div key={item.id} className="rounded-lg border p-3"><div className="flex flex-wrap items-start justify-between gap-2"><div><p className="font-medium">{item.agenda?.title ?? "Materi Safety Talk"}</p><p className="text-xs text-muted-foreground">{item.agenda ? formatDate(item.agenda.eventDate) + " · " + shiftLabel(item.agenda.shift) + " · " + item.agenda.speakerName : formatDate(item.submittedAt.slice(0, 10))}</p><p className="mt-0.5 text-xs text-muted-foreground">Dikirim: {new Date(item.submittedAt).toLocaleString("id-ID")}</p></div><div className="text-right"><p className="font-bold tabular-nums">{Number(item.scorePercentage).toFixed(2)}</p><p className="text-xs text-muted-foreground">{formatDuration(item.durationSeconds)}</p></div></div><div className="mt-2"><Button type="button" size="sm" variant="outline" onClick={() => { setDetailAnswers(item.answers); setDetailTitle(item.agenda?.title ?? "Materi Safety Talk"); setDetailOpen(true); }}>Lihat Detail Skor</Button></div></div>)}</div>}
-        </details>
+      {!isParticipantLink && <section className="space-y-3 rounded-2xl border bg-white p-4 shadow-sm sm:p-5">
+        <div className="flex items-center gap-2"><h2 className="text-lg font-semibold">Riwayat Post Test sebelumnya</h2><span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-700">{myHistory.length}</span></div>
+        {historyLoading ? <p className="py-4 text-sm text-muted-foreground">Memuat riwayat...</p> : myHistory.length === 0 ? <p className="rounded-lg bg-slate-50 p-4 text-sm text-muted-foreground">Belum ada riwayat pengerjaan Post Test.</p> : <>
+          <div className="overflow-x-auto rounded-xl border">
+            <table className="w-full min-w-[900px] text-left text-sm">
+              <thead className="bg-slate-50 text-xs text-muted-foreground"><tr><th className="px-3 py-3">No.</th><th className="px-3 py-3">Materi Safety Talk</th><th className="px-3 py-3">Tanggal / Shift</th><th className="px-3 py-3">Pembicara</th><th className="px-3 py-3">Nilai</th><th className="px-3 py-3">Durasi</th><th className="px-3 py-3">Waktu Submit</th><th className="px-3 py-3 text-right">Aksi</th></tr></thead>
+              <tbody>{myHistory.map((item,index) => <tr key={item.id} className="border-t align-middle">
+                <td className="px-3 py-3 text-muted-foreground">{index + 1}</td>
+                <td className="px-3 py-3"><p className="font-medium">{item.agenda?.title ?? "Materi Safety Talk"}</p><p className="mt-0.5 max-w-xs truncate text-xs text-muted-foreground">{item.agenda?.description || "Tanpa deskripsi"}</p></td>
+                <td className="whitespace-nowrap px-3 py-3">{item.agenda ? formatDate(item.agenda.eventDate) : formatDate(item.submittedAt.slice(0,10))}<p className="text-xs text-muted-foreground">{item.agenda ? shiftLabel(item.agenda.shift) : "-"}</p></td>
+                <td className="px-3 py-3">{item.agenda?.speakerName ?? "-"}</td>
+                <td className="px-3 py-3 font-semibold tabular-nums">{Number(item.scorePercentage).toFixed(2)}</td>
+                <td className="whitespace-nowrap px-3 py-3 tabular-nums">{formatDuration(item.durationSeconds)}</td>
+                <td className="whitespace-nowrap px-3 py-3 text-xs">{new Date(item.submittedAt).toLocaleString("id-ID")}</td>
+                <td className="px-3 py-3 text-right"><Button type="button" size="sm" variant="outline" onClick={() => { setDetailAnswers(item.answers); setDetailTitle((item.agenda?.title ?? "Materi Safety Talk") + " · Nilai " + Number(item.scorePercentage).toFixed(2)); setDetailOpen(true); }}>Detail Skor</Button></td>
+              </tr>)}</tbody>
+            </table>
+          </div>
+          <div className="space-y-2 md:hidden">{myHistory.map((item,index) => <article key={item.id} className="rounded-lg border p-3"><div className="flex items-start justify-between gap-3"><div className="min-w-0"><p className="text-xs font-semibold text-sky-700">Riwayat #{index+1}</p><p className="break-words font-medium">{item.agenda?.title ?? "Materi Safety Talk"}</p><p className="text-xs text-muted-foreground">{item.agenda?.speakerName ?? "Pembicara tidak tersedia"}</p></div><p className="shrink-0 text-lg font-bold tabular-nums">{Number(item.scorePercentage).toFixed(2)}</p></div><div className="mt-2 grid grid-cols-2 gap-2 border-t pt-2 text-xs"><div><p className="text-muted-foreground">Tanggal / Shift</p><p className="font-medium">{item.agenda ? formatDate(item.agenda.eventDate) + " · " + shiftLabel(item.agenda.shift) : formatDate(item.submittedAt.slice(0,10))}</p></div><div><p className="text-muted-foreground">Durasi</p><p className="font-medium tabular-nums">{formatDuration(item.durationSeconds)}</p></div><div className="col-span-2"><p className="text-muted-foreground">Waktu Submit</p><p className="font-medium">{new Date(item.submittedAt).toLocaleString("id-ID")}</p></div></div><Button type="button" size="sm" variant="outline" className="mt-3 w-full" onClick={() => { setDetailAnswers(item.answers); setDetailTitle((item.agenda?.title ?? "Materi Safety Talk") + " · Nilai " + Number(item.scorePercentage).toFixed(2)); setDetailOpen(true); }}>Lihat Detail Skor</Button></article>)}</div>
+        </>}
       </section>}
 
       {canManage && !isParticipantLink && <section className="space-y-4 rounded-2xl border bg-white p-4 shadow-sm sm:p-5">
