@@ -17,7 +17,7 @@
     },
     {
       "source": "/api/:path*",
-      "destination": "https://zeroharm-api-git-dev-sigit-wijayas-projects.vercel.app/api/:path*"
+      "destination": "https://zeroharm-api-git-staging-sigit-wijayas-projects.vercel.app/api/:path*"
     },
     {
       "source": "/uploads/:path*",
@@ -36,7 +36,7 @@
     },
     {
       "source": "/uploads/:path*",
-      "destination": "https://zeroharm-api-git-dev-sigit-wijayas-projects.vercel.app/uploads/:path*"
+      "destination": "https://zeroharm-api-git-staging-sigit-wijayas-projects.vercel.app/uploads/:path*"
     },
     {
       "source": "/(.*)",
