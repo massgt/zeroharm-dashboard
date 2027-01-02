@@ -53,7 +53,6 @@ export default function SafetyTalkPostTest() {
   const [agendaReportLoading, setAgendaReportLoading] = useState(false);
   const [myHistory, setMyHistory] = useState<HistoryEntry[]>([]);
   const [historyLoading, setHistoryLoading] = useState(false);
-  const [expandedHistoryId, setExpandedHistoryId] = useState("");
   const [detailAnswers, setDetailAnswers] = useState<HistoryAnswer[]>([]);
   const [detailTitle, setDetailTitle] = useState("");
   const [detailOpen, setDetailOpen] = useState(false);
