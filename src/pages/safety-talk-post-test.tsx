@@ -53,7 +53,7 @@ export default function SafetyTalkPostTest() {
   const [agendaReportLoading, setAgendaReportLoading] = useState(false);
   const [myHistory, setMyHistory] = useState<HistoryEntry[]>([]);
   const [historyLoading, setHistoryLoading] = useState(false);
-  const [activeListTab, setActiveListTab] = useState<"history" | "agendas">("history");
+  const [activeListTab, setActiveListTab] = useState<"history" | "agendas">(canManage ? "agendas" : "history");
   const [historyPage, setHistoryPage] = useState(1);
   const historyPageSize = 10;
   const [detailAnswers, setDetailAnswers] = useState<HistoryAnswer[]>([]);
@@ -480,8 +480,8 @@ export default function SafetyTalkPostTest() {
       {!isParticipantLink && <>
         <div className="rounded-xl border bg-white p-1.5 shadow-sm">
           <div className={`grid ${canManage ? "grid-cols-2" : "grid-cols-1"} gap-1.5`}>
-            <button type="button" onClick={() => setActiveListTab("history")} className={`rounded-lg px-3 py-3 text-sm font-semibold transition-colors ${activeListTab === "history" ? "bg-sky-700 text-white shadow-sm" : "text-slate-600 hover:bg-slate-50"}`}>Riwayat Saya <span className={`ml-1 rounded-full px-2 py-0.5 text-xs ${activeListTab === "history" ? "bg-white/20" : "bg-slate-100"}`}>{myHistory.length}</span></button>
             {canManage && <button type="button" onClick={() => setActiveListTab("agendas")} className={`rounded-lg px-3 py-3 text-sm font-semibold transition-colors ${activeListTab === "agendas" ? "bg-sky-700 text-white shadow-sm" : "text-slate-600 hover:bg-slate-50"}`}>Daftar Post Test <span className={`ml-1 rounded-full px-2 py-0.5 text-xs ${activeListTab === "agendas" ? "bg-white/20" : "bg-slate-100"}`}>{agendas.length}</span></button>}
+            <button type="button" onClick={() => setActiveListTab("history")} className={`rounded-lg px-3 py-3 text-sm font-semibold transition-colors ${activeListTab === "history" ? "bg-sky-700 text-white shadow-sm" : "text-slate-600 hover:bg-slate-50"}`}>Riwayat Saya <span className={`ml-1 rounded-full px-2 py-0.5 text-xs ${activeListTab === "history" ? "bg-white/20" : "bg-slate-100"}`}>{myHistory.length}</span></button>
           </div>
         </div>
       </>}
