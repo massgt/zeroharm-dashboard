@@ -475,7 +475,7 @@ export default function SafetyTalkPostTest() {
       {!isParticipantLink && <section className="space-y-3 rounded-2xl border bg-white p-4 shadow-sm sm:p-5">
         <div className="flex items-center gap-2"><h2 className="text-lg font-semibold">Riwayat Post Test sebelumnya</h2><span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-700">{myHistory.length}</span></div>
         {historyLoading ? <p className="py-4 text-sm text-muted-foreground">Memuat riwayat...</p> : myHistory.length === 0 ? <p className="rounded-lg bg-slate-50 p-4 text-sm text-muted-foreground">Belum ada riwayat pengerjaan Post Test.</p> : <>
-          <div className="overflow-x-auto rounded-xl border">
+          <div className="hidden overflow-x-auto rounded-xl border md:block">
             <table className="w-full min-w-[900px] text-left text-sm">
               <thead className="bg-slate-50 text-xs text-muted-foreground"><tr><th className="px-3 py-3">No.</th><th className="px-3 py-3">Materi Safety Talk</th><th className="px-3 py-3">Tanggal / Shift</th><th className="px-3 py-3">Pembicara</th><th className="px-3 py-3">Nilai</th><th className="px-3 py-3">Durasi</th><th className="px-3 py-3">Waktu Submit</th><th className="px-3 py-3 text-right">Aksi</th></tr></thead>
               <tbody>{myHistory.map((item,index) => <tr key={item.id} className="border-t align-middle">
